@@ -110,3 +110,14 @@ yours either way — keep your edits in clearly-owned files to make merges painl
 ## License
 
 [MIT](LICENSE) — build, share, and monetize what you make. Have fun.
+
+Everything bundled here is license-clean for that promise: the display font is
+OFL, the icon set is MIT, and both are documented in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+A note on looks: some **cosmetic** assets in the maintainer's own build — a
+purchased icon pack and a freeware display font — are licensed for personal use
+only, so they are deliberately absent here and replaced with open equivalents.
+If you want that exact skin, buy your own copies and drop them in; the font token
+and the icon registry are the only two seams you'll touch. Nothing structural
+depends on them.

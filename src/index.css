@@ -1,3 +1,18 @@
+/* Silkscreen — SIL Open Font License 1.1. Copyright 2001 The Silkscreen Project
+   Authors. Full license: public/fonts/licenses/Silkscreen-OFL.txt */
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('/fonts/Silkscreen-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('/fonts/Silkscreen-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   --bg: #0a0a0f;
   --bg-panel: #111118;
@@ -28,6 +43,12 @@
 
   --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+  /* Display-only pixel face for the wordmark. Pixel fonts are illegible at body
+     sizes — never widen this past display roles. Silkscreen ships under the SIL
+     Open Font License 1.1 (public/fonts/licenses/Silkscreen-OFL.txt), which
+     permits bundling and redistribution with software. See
+     THIRD-PARTY-NOTICES.md before swapping it for anything else. */
+  --font-brand: 'Silkscreen', 'Space Mono', ui-monospace, monospace;
 
   font: 14px/1.5 var(--sans);
   color: var(--text);

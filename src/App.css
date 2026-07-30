@@ -51,10 +51,15 @@
   color: var(--gold);
 }
 
+/* Wordmark. Display-only use of the pixel face (--font-brand) — sized up and
+   letter-spaced so the pixel grid reads cleanly. At nav/body sizes a pixel
+   font's lowercase turns mushy, which is why the rest of the chrome stays sans. */
 .header-gold {
   color: var(--gold);
-  font-weight: 800;
-  letter-spacing: 2px;
+  font-family: var(--font-brand);
+  font-weight: 400;
+  font-size: 21px;
+  letter-spacing: 1px;
 }
 
 .header-sub {
