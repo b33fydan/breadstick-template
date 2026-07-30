@@ -120,7 +120,7 @@ function App() {
           </span>
         </h1>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          <WorkspaceStatusStrip activeCharacterName={activeCharacter?.name ?? null} characterCount={characters.length} />
+          <WorkspaceStatusStrip />
           <ThemeToggle />
           {VIEW_CYCLE.map(v => (
             <button

@@ -1,12 +1,15 @@
 // src/workspace/WorkspaceStatusStrip.jsx — compact ambient header strip:
-// active character + character count + live job-queue state (polled).
+// live job-queue state (polled). Job-only by design: the roster pills that used
+// to sit here (active character + count) put character names in the header of
+// every screenshot, demo, and screen recording. The roster belongs in the
+// palette, where it is actionable.
 import { useState, useEffect } from 'react';
 import { summarizeJobs } from './jobStats';
 import './WorkspaceStatusStrip.css';
 
 const POLL_MS = 8000;
 
-export default function WorkspaceStatusStrip({ activeCharacterName, characterCount }) {
+export default function WorkspaceStatusStrip() {
   const [jobs, setJobs] = useState({ running: 0, queued: 0, error: 0 });
 
   useEffect(() => {
@@ -38,10 +41,6 @@ export default function WorkspaceStatusStrip({ activeCharacterName, characterCou
 
   return (
     <div className="ws-strip" title="Workspace status">
-      <span className="ws-strip-pill ws-strip-muted">{activeCharacterName || '—'}</span>
-      <span className="ws-strip-pill ws-strip-muted">
-        {characterCount} {characterCount === 1 ? 'character' : 'characters'}
-      </span>
       <span className="ws-strip-pill ws-strip-jobs">
         {active > 0 ? `▶ ${jobParts.join(' · ')}` : 'idle'}
         {jobs.error > 0 && <span className="ws-strip-error-dot" title={`${jobs.error} errored`} />}
