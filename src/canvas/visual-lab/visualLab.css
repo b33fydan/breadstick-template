@@ -1,127 +1,13 @@
-.cv-vlab-node {
-  --vlab-panel: rgba(13, 13, 19, 0.985);
-  --vlab-panel-raised: rgba(23, 23, 32, 0.94);
-  --vlab-hairline: rgba(255, 255, 255, 0.09);
-  --vlab-copy: #f3f2f5;
-  --vlab-muted: #7d7b89;
-  padding: 0;
-  overflow: visible;
-  color: var(--vlab-copy);
-  background: var(--vlab-panel);
-  border: 1px solid color-mix(in srgb, var(--vlab-accent) 48%, #292832);
-  border-radius: 14px;
-  box-shadow:
-    0 26px 70px rgba(0, 0, 0, 0.42),
-    0 0 0 1px rgba(255, 255, 255, 0.018) inset,
-    0 0 36px color-mix(in srgb, var(--vlab-accent) 7%, transparent);
-  font-family: var(--sans);
-}
-
-.cv-vlab-node::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--vlab-accent) 7%, transparent), transparent 32%);
-  opacity: 0.9;
-}
+/* visualLab.css — Visual Lab node specifics only. These three nodes were the
+   CANON DONORS for the shared chrome (src/canvas/chrome/nodeChrome.css): the
+   shell, header, icon chip, status pill, handles and port labels now come from
+   the .ns grammar (roots are `cv-node ns cv-vlab-node cv-vlab-*`). What remains
+   here is the extra structure the chrome doesn't own — preview stage, sections,
+   sliders, transport, bake grid/output — plus vlab-only pill states. */
 
 .cv-vlab-controls { width: 286px; }
 .cv-vlab-field { width: 580px; }
 .cv-vlab-bake { width: 324px; }
-
-.cv-vlab-delete {
-  position: absolute;
-  z-index: 20;
-  top: 10px;
-  right: 10px;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 93, 122, 0.24);
-  background: rgba(255, 93, 122, 0.07);
-  color: rgba(255, 135, 155, 0.68);
-  opacity: 0;
-  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
-}
-
-.cv-vlab-node:hover .cv-vlab-delete { opacity: 1; }
-.cv-vlab-delete:hover { background: #ff4f70; color: #fff; }
-
-.cv-vlab-node-header {
-  position: relative;
-  z-index: 2;
-  isolation: isolate;
-  overflow: hidden;
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 42px 10px 12px;
-  border-bottom: 1px solid var(--vlab-hairline);
-  background: transparent;
-  border-radius: 13px 13px 0 0;
-}
-
-/* Keep labels and status indicators fully legible while the header surface
-   itself sits at the requested 50% opacity. */
-.cv-vlab-node-header::before {
-  content: '';
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--vlab-accent) 15%, #0a0a0f), #0a0a0f 72%);
-  opacity: 0.5;
-}
-
-.cv-vlab-node-header > * {
-  position: relative;
-  z-index: 1;
-}
-
-.cv-vlab-node-header > div:not(.cv-vlab-status-cluster) {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.cv-vlab-node-header strong {
-  font-size: 12px;
-  line-height: 1.2;
-  letter-spacing: 0.015em;
-  color: #fff;
-}
-
-.cv-vlab-node-header > div > span {
-  font-family: var(--mono);
-  font-size: 8px;
-  letter-spacing: 0.13em;
-  color: color-mix(in srgb, var(--vlab-accent) 78%, #8b8993);
-}
-
-.cv-vlab-header-glyph {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border: 1px solid color-mix(in srgb, var(--vlab-accent) 52%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--vlab-accent) 11%, #09090d);
-  color: var(--vlab-accent);
-  font-family: var(--mono);
-  font-size: 16px;
-  text-shadow: 0 0 12px color-mix(in srgb, var(--vlab-accent) 76%, transparent);
-}
-
-.cv-vlab-cube-glyph { transform: rotate(45deg); }
-.cv-vlab-cube-glyph::first-letter { transform: rotate(-45deg); }
 
 .cv-vlab-live-dot {
   width: 7px;
@@ -139,14 +25,14 @@
   display: flex;
   justify-content: space-between;
   padding: 7px 11px;
-  border-bottom: 1px solid var(--vlab-hairline);
-  color: var(--vlab-muted);
+  border-bottom: 1px solid var(--node-hairline);
+  color: var(--node-muted);
   font: 8px/1 var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.cv-vlab-section { position: relative; z-index: 2; border-bottom: 1px solid var(--vlab-hairline); }
+.cv-vlab-section { position: relative; z-index: 2; border-bottom: 1px solid var(--node-hairline); }
 
 .cv-vlab-section-toggle {
   width: 100%;
@@ -162,9 +48,9 @@
 }
 
 .cv-vlab-section-toggle:hover { background: rgba(255, 255, 255, 0.025); color: #fff; }
-.cv-vlab-section-toggle > span { color: var(--vlab-accent); font: 12px/1 var(--mono); }
+.cv-vlab-section-toggle > span { color: var(--node-accent); font: 12px/1 var(--mono); }
 .cv-vlab-section-toggle strong { font-size: 9px; letter-spacing: 0.13em; text-transform: uppercase; }
-.cv-vlab-section-toggle em { color: var(--vlab-muted); font: normal 7px/1 var(--mono); letter-spacing: 0.12em; }
+.cv-vlab-section-toggle em { color: var(--node-muted); font: normal 7px/1 var(--mono); letter-spacing: 0.12em; }
 
 .cv-vlab-section-body { padding: 2px 11px 10px; }
 
@@ -187,13 +73,13 @@
   padding: 0;
   border: 0;
   background: transparent;
-  accent-color: var(--vlab-accent);
+  accent-color: var(--node-accent);
 }
 
 .cv-vlab-slider::-webkit-slider-runnable-track {
   height: 3px;
   border-radius: 999px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--vlab-accent) 60%, #24232d), #24232d);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--node-accent) 60%, #24232d), #24232d);
 }
 
 .cv-vlab-slider::-webkit-slider-thumb {
@@ -203,8 +89,8 @@
   margin-top: -3.5px;
   border: 2px solid #0c0c11;
   border-radius: 50%;
-  background: var(--vlab-accent);
-  box-shadow: 0 0 9px color-mix(in srgb, var(--vlab-accent) 66%, transparent);
+  background: var(--node-accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--node-accent) 66%, transparent);
 }
 
 .cv-vlab-color-grid { display: grid; grid-template-columns: 1fr; gap: 5px; margin-top: 6px; }
@@ -214,7 +100,7 @@
   grid-template-columns: 18px 28px 1fr;
   gap: 7px;
   align-items: center;
-  color: var(--vlab-muted);
+  color: var(--node-muted);
   font: 8px/1 var(--mono);
 }
 
@@ -243,8 +129,8 @@
 }
 
 .cv-vlab-switch span { display: block; width: 11px; height: 11px; border-radius: 50%; background: #666471; transition: transform 120ms ease, background 120ms ease; }
-.cv-vlab-switch.is-on { border-color: color-mix(in srgb, var(--vlab-accent) 55%, #373640); }
-.cv-vlab-switch.is-on span { transform: translateX(13px); background: var(--vlab-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--vlab-accent) 64%, transparent); }
+.cv-vlab-switch.is-on { border-color: color-mix(in srgb, var(--node-accent) 55%, #373640); }
+.cv-vlab-switch.is-on span { transform: translateX(13px); background: var(--node-accent); box-shadow: 0 0 8px color-mix(in srgb, var(--node-accent) 64%, transparent); }
 
 .cv-vlab-select-row select,
 .cv-vlab-transport select,
@@ -259,10 +145,13 @@
   font: 8px/1.2 var(--mono);
 }
 
+/* block-level + auto width fills the row minus the 11px side margins —
+   same box as the old calc(100% - 22px) without the calc */
 .cv-vlab-reset {
   position: relative;
   z-index: 2;
-  width: calc(100% - 22px);
+  display: block;
+  width: auto;
   margin: 10px 11px 12px;
   padding: 7px;
   border: 1px solid #2c2b35;
@@ -274,52 +163,15 @@
   text-transform: uppercase;
 }
 
-.cv-vlab-reset:hover { border-color: var(--vlab-accent); color: #e7e5ec; }
+.cv-vlab-reset:hover { border-color: var(--node-accent); color: #e7e5ec; }
 
-.cv-vlab-handle {
-  z-index: 30 !important;
-  width: 12px !important;
-  height: 12px !important;
-  border: 3px solid #0d0d13 !important;
-  background: var(--vlab-accent) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--vlab-accent) 58%, transparent), 0 0 12px color-mix(in srgb, var(--vlab-accent) 45%, transparent);
-}
-
-.cv-vlab-port-label {
-  position: absolute;
-  z-index: 12;
-  top: 50%;
-  color: color-mix(in srgb, var(--vlab-accent) 75%, #777581);
-  font: 7px/1 var(--mono);
-  letter-spacing: .12em;
-  pointer-events: none;
-}
-
-.cv-vlab-port-label-left { right: calc(100% + 12px); transform: rotate(-90deg) translateX(50%); transform-origin: right center; }
-.cv-vlab-port-label-right { left: calc(100% + 12px); transform: rotate(90deg) translateX(-50%); transform-origin: left center; }
-
-.cv-vlab-field-header { padding-right: 12px; }
-.cv-vlab-status-cluster { margin-left: auto; display: flex; align-items: center; gap: 6px; }
-.cv-vlab-fps { color: #716f7a; font: 7px/1 var(--mono); }
-
-.cv-vlab-status {
-  padding: 4px 6px;
-  border: 1px solid color-mix(in srgb, var(--vlab-accent) 28%, #302f39);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--vlab-accent) 8%, #111118);
-  color: color-mix(in srgb, var(--vlab-accent) 80%, #aaa8b1);
-  font: 7px/1 var(--mono);
-  letter-spacing: .08em;
-}
-
-.cv-vlab-status.is-live,
-.cv-vlab-status.is-wired,
-.cv-vlab-status.is-done { border-color: rgba(113,245,255,.35); color: #a8faff; }
-.cv-vlab-status.is-rendering,
-.cv-vlab-status.is-queued,
-.cv-vlab-status.is-encoding { color: #ffc0da; border-color: rgba(255,47,143,.36); }
-.cv-vlab-status.is-error,
-.cv-vlab-status.is-fallback { color: #ff8ba1; border-color: rgba(255,78,111,.4); }
+/* vlab-only pill states on the shared .ns-pill (chrome owns is-done/is-error) */
+.cv-vlab-node .ns-pill.is-live,
+.cv-vlab-node .ns-pill.is-wired { border-color: rgba(113,245,255,.35); color: #a8faff; }
+.cv-vlab-node .ns-pill.is-rendering,
+.cv-vlab-node .ns-pill.is-queued,
+.cv-vlab-node .ns-pill.is-encoding { color: #ffc0da; border-color: rgba(255,47,143,.36); }
+.cv-vlab-node .ns-pill.is-fallback { color: #ff8ba1; border-color: rgba(255,78,111,.4); }
 
 .cv-vlab-preview-shell {
   position: relative;
@@ -391,8 +243,8 @@
   align-items: center;
   gap: 5px;
   padding: 8px 9px;
-  border-top: 1px solid var(--vlab-hairline);
-  border-bottom: 1px solid var(--vlab-hairline);
+  border-top: 1px solid var(--node-hairline);
+  border-bottom: 1px solid var(--node-hairline);
   background: rgba(255,255,255,.015);
 }
 
@@ -406,8 +258,8 @@
   font: 8px/1 var(--mono);
 }
 
-.cv-vlab-transport button:hover { color: #fff; border-color: var(--vlab-accent); }
-.cv-vlab-transport .cv-vlab-play { width: 28px; color: var(--vlab-accent); }
+.cv-vlab-transport button:hover { color: #fff; border-color: var(--node-accent); }
+.cv-vlab-transport .cv-vlab-play { width: 28px; color: var(--node-accent); }
 .cv-vlab-transport-spacer { flex: 1; }
 
 .cv-vlab-field-readout {
@@ -470,10 +322,11 @@
 .cv-vlab-bake-grid select { width: 100%; min-width: 0; }
 .cv-vlab-bake-quality { grid-column: 1 / -1; }
 
+/* block-level flex container + auto width fills the row minus the 10px side
+   margins — same box as the old calc(100% - 20px) without the calc */
 .cv-vlab-bake-button {
   position: relative;
   z-index: 2;
-  width: calc(100% - 20px);
   margin: 0 10px 10px;
   padding: 10px;
   display: flex;

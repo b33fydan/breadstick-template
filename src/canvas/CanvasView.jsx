@@ -19,7 +19,9 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './CanvasView.css';
+import './chrome/nodeChrome.css';
 import { RECIPES, getRecipeById } from './recipes';
+import { NodeIcon } from './chrome/NodeShell.jsx';
 import ConductorNode from './composer/ConductorNode';
 import ReviewBar from './composer/ReviewBar';
 import { applySpec, applyRevision } from './composer/applier';
@@ -94,7 +96,7 @@ function CharacterNode({ id, data }) {
   if (!c) return <div className="cv-node">?</div>;
   const spawned = hasIngredients(c.id);
   return (
-    <div className="cv-node cv-character" style={{ '--accent': c.accentColor || '#C9A227' }}>
+    <div className="cv-node cv-character" style={{ '--node-accent': c.accentColor || '#C9A227' }}>
       <NodeDeleteBtn nodeId={id} />
       <div className="cv-character-bar" />
       <div className="cv-character-body">
@@ -115,7 +117,7 @@ function CharacterNode({ id, data }) {
 
 function IngredientNode({ id, data }) {
   return (
-    <div className="cv-node cv-ingredient" style={{ '--accent': data.accent || '#C9A227' }}>
+    <div className="cv-node cv-ingredient" style={{ '--node-accent': data.accent || '#C9A227' }}>
       <NodeDeleteBtn nodeId={id} />
       <Handle type="target" position={Position.Left} id="in" />
       <div className="cv-ingredient-label">{data.label || 'Ingredient'}</div>
@@ -161,35 +163,46 @@ function GeneratorNode({ id }) {
   const { pipeline, onGenerate, onCopyPrompt, onOpenPanel } = useContext(CanvasCtx);
   const { count, status, charName, preview, error } = pipeline;
   const isDeletable = id.startsWith('drop-');
-  const colors = { idle: '#555566', ready: '#C9A227', generating: '#e85d75', done: '#00FFFF', error: '#e74c3c' };
   const labels = { idle: 'Waiting for inputs', ready: 'Ready to generate', generating: 'Generating...', done: 'Script ready', error: 'Error' };
+  const shellStatus = { ready: 'ready', generating: 'running', done: 'done', error: 'error' }[status] || 'idle';
 
   return (
-    <div className={`cv-node cv-generator cv-generator-${status}`} style={{ '--status-color': colors[status] || '#555' }}>
+    <div className={nsShellClass('cv-generator', shellStatus)} style={{ '--node-accent': '#C9A227' }}>
       {isDeletable && <NodeDeleteBtn nodeId={id} />}
-      <Handle type="target" position={Position.Left} id="pp" style={{ top: '20%' }} />
-      <Handle type="target" position={Position.Left} id="hk" style={{ top: '40%' }} />
-      <Handle type="target" position={Position.Left} id="st" style={{ top: '60%' }} />
-      <Handle type="target" position={Position.Left} id="cv" style={{ top: '80%' }} />
+      <Handle type="target" position={Position.Left} id="pp" className="ns-handle" style={{ top: '20%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '20%' }}>PAIN</span>
+      <Handle type="target" position={Position.Left} id="hk" className="ns-handle" style={{ top: '40%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '40%' }}>HOOK</span>
+      <Handle type="target" position={Position.Left} id="st" className="ns-handle" style={{ top: '60%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '60%' }}>TYPE</span>
+      <Handle type="target" position={Position.Left} id="cv" className="ns-handle" style={{ top: '80%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '80%' }}>LEVEL</span>
 
-      <div className="cv-generator-header">
-        <div className="cv-generator-status-dot" />
-        <span className="cv-generator-title">Script Generator</span>
+      <div className={`ns-header${isDeletable ? ' ns-header--deletable' : ''}`}>
+        <NodeIcon type="generator" />
+        <div className="ns-id">
+          <span className="ns-title">Script Generator</span>
+          <span className="ns-desc">SCRIPTS FROM INGREDIENTS</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{count}/4 INPUTS</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
       {charName && <div className="cv-generator-character">{charName}</div>}
-      <div className="cv-generator-count">{count}/4 inputs</div>
       <div className="cv-generator-status-text">{labels[status] || status}</div>
       {error && <div className="cv-generator-error">{error}</div>}
       {status === 'done' && preview && (
         <div className="cv-generator-preview" onClick={onOpenPanel}>{preview}</div>
       )}
-      <div className="cv-generator-actions">
-        <button className="cv-btn cv-btn-generate" disabled={status !== 'ready' && status !== 'done'} onClick={onGenerate}>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary" disabled={status !== 'ready' && status !== 'done'} onClick={onGenerate}>
           {status === 'generating' ? 'Generating...' : status === 'done' ? 'Regenerate' : 'Generate'}
         </button>
-        <button className="cv-btn cv-btn-copy" disabled={count < 4} onClick={onCopyPrompt}>Copy Prompt</button>
+        <button className="ns-btn" disabled={count < 4} onClick={onCopyPrompt}>Copy Prompt</button>
       </div>
-      <Handle type="source" position={Position.Right} id="out" />
+      <span className="ns-port-label ns-port-label--right">SCRIPT</span>
+      <Handle type="source" position={Position.Right} id="out" className="ns-handle" />
     </div>
   );
 }
@@ -237,18 +250,27 @@ function KieNode({ id }) {
 
   const statusColors = { idle: '#555', submitting: '#C9A227', polling: '#e85d75', done: '#00FFFF', error: '#e74c3c' };
   const statusLabels = { idle: 'Ready', submitting: 'Submitting...', polling: `Generating (${Math.floor(elapsed / 60)}m ${elapsed % 60}s)`, done: 'Complete', error: kieResult?.error || 'Failed' };
+  const shellStatus = { submitting: 'running', polling: 'running', done: 'done', error: 'error' }[status]
+    || (hasPrompt && apiKey ? 'ready' : 'idle');
 
   const [copied, setCopied] = useState(false);
   const copyUrl = async () => { if (videoUrl) { await navigator.clipboard.writeText(videoUrl).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); } };
 
   return (
-    <div className="cv-node cv-kie" style={{ '--status-color': statusColors[status] }}>
+    <div className={nsShellClass('cv-kie', shellStatus)} style={{ '--node-accent': '#e85d75' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="prompt" />
-      <div className="cv-kie-header">
-        <div className="cv-kie-dot" />
-        <span>KIE.AI</span>
-        <span className="cv-kie-model">sora-2</span>
+      <Handle type="target" position={Position.Left} id="prompt" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">PROMPT</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="kie" />
+        <div className="ns-id">
+          <span className="ns-title">KIE.AI</span>
+          <span className="ns-desc">SORA-2 VIDEO GEN</span>
+        </div>
+        <div className="ns-cluster">
+          {status === 'polling' && <span className="ns-metric">{Math.floor(elapsed / 60)}M {elapsed % 60}S</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {hasPrompt && <div className="cv-kie-preview">{videoPrompt.substring(0, 60)}...</div>}
@@ -276,11 +298,14 @@ function KieNode({ id }) {
         </div>
       )}
 
-      <button className="cv-btn cv-btn-kie" disabled={!hasPrompt || !apiKey || status === 'submitting' || status === 'polling'}
-        onClick={(e) => { e.stopPropagation(); onKieGenerate(apiKey, videoPrompt, duration); }}>
-        {status === 'polling' ? 'Generating...' : status === 'done' ? 'Regenerate' : 'Generate Video'}
-      </button>
-      <Handle type="source" position={Position.Right} id="video-out" />
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary" disabled={!hasPrompt || !apiKey || status === 'submitting' || status === 'polling'}
+          onClick={(e) => { e.stopPropagation(); onKieGenerate(apiKey, videoPrompt, duration); }}>
+          {status === 'polling' ? 'Generating...' : status === 'done' ? 'Regenerate' : 'Generate Video'}
+        </button>
+      </div>
+      <span className="ns-port-label ns-port-label--right">VIDEO</span>
+      <Handle type="source" position={Position.Right} id="video-out" className="ns-handle" />
     </div>
   );
 }
@@ -404,16 +429,26 @@ function BlottoNode({ id }) {
     setStatus(postResults.every((r) => r.ok) ? 'done' : 'error');
   };
 
-  const statusColors = { idle: '#555', posting: '#C9A227', done: '#00FFFF', error: '#e74c3c' };
+  const shellStatus = { posting: 'running', done: 'done', error: 'error' }[status]
+    || (canPost ? 'ready' : 'idle');
 
   return (
-    <div className="cv-node cv-blotato" style={{ '--status-color': statusColors[status] }}>
+    <div className={nsShellClass('cv-blotato', shellStatus)} style={{ '--node-accent': '#00ffff' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="text" style={{ top: '30%' }} />
-      <Handle type="target" position={Position.Left} id="media" style={{ top: '70%' }} />
-      <div className="cv-blotato-header">
-        <div className="cv-blotato-dot" />
-        <span>BLOTATO</span>
+      <Handle type="target" position={Position.Left} id="text" className="ns-handle" style={{ top: '30%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>CAPTION</span>
+      <Handle type="target" position={Position.Left} id="media" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>MEDIA</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="blotato" />
+        <div className="ns-id">
+          <span className="ns-title">Blotato</span>
+          <span className="ns-desc">POST TO SOCIAL PLATFORMS</span>
+        </div>
+        <div className="ns-cluster">
+          {activePlatforms.length > 0 && <span className="ns-metric">{activePlatforms.length} PLAT</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-blotato-platforms">
@@ -499,10 +534,12 @@ function BlottoNode({ id }) {
         </div>
       )}
 
-      <button className="cv-btn cv-btn-post" disabled={!canPost || status === 'posting'}
-        onClick={(e) => { e.stopPropagation(); handlePost(); }}>
-        {status === 'posting' ? 'Posting...' : status === 'done' ? 'Post Again' : 'Post'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary" disabled={!canPost || status === 'posting'}
+          onClick={(e) => { e.stopPropagation(); handlePost(); }}>
+          {status === 'posting' ? 'Posting...' : status === 'done' ? 'Post Again' : 'Post'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -516,6 +553,9 @@ const NODE_ACCENT_COLORS = {
   'title-card': '#7ed957', 'frame-sandwich': '#00bfa5', 'remotion-comp': '#4ecdc4', 'ffmpeg-grade': '#f4a261',
   'chroma-composite': '#ff69b4', 'chroma-motion': '#ff1493', 'chroma-stylize': '#ff6b35', 'live-preview': '#34d399', 'image-2': '#10a37f', 'qc-gate': '#8b5cf6', 'hyperframes': '#00bcd4', 'broll': '#ff9500', 'video-source': '#3b82f6', 'cartesian': '#a855f7', 'asset-sequence': '#14b8a6', 'motion-bake': '#7ed957', 
   kie: '#e85d75', blotato: '#00ffff',
+  // Substrate / compositing utilities (wave C — accents now also drive edge glow)
+  'skyframe-picker': '#FFD24A', 'cmd-runner': '#4ade80', terminal: '#10b981', suno: '#fb923c',
+  mindwire: '#38bdf8', 'pixel-forge': '#f97316', bokeh: '#a78bfa', 'audio-viz': '#a78bfa', 'script-pinner': '#fbbf24', postiz: '#a78bfa',
   'visual-controls': '#ffb000',
   'visual-field': '#ff2f8f',
   'visual-bake': '#71f5ff',
@@ -540,6 +580,18 @@ const NODE_ACCENT_COLORS = {
   'arecibo-recap': '#2ee6a6',
   conductor: '#C9A227',
 };
+
+/* ===== NS CHROME HELPERS (facelift — ns grammar for inline nodes) ===== */
+// Pure presentation: maps a shell status ('idle'|'ready'|'running'|'done'|
+// 'error') onto the shared chrome — root state classes + status pill tint.
+// No node logic, no nodeOutputs access.
+const NS_PILL_STATE = { ready: ' is-ready', done: ' is-done', error: ' is-error' };
+const nsShellClass = (base, status) =>
+  `cv-node ns ${base}${status === 'running' ? ' running' : ''}${status === 'done' ? ' done' : ''}`;
+function NsPill({ status }) {
+  const key = String(status || 'idle').toLowerCase();
+  return <span className={`ns-pill${NS_PILL_STATE[key] || ''}`}>{key.toUpperCase()}</span>;
+}
 
 function PulseEdge(props) {
   const { pipeline, onDeleteEdge, nodes } = useContext(CanvasCtx);
@@ -613,7 +665,7 @@ function PulseEdge(props) {
         id={props.id}
         path={path}
         className="cv-edge-flow-wire"
-        style={{ stroke: isActive ? glowColor : accentColor, strokeWidth: 2, opacity: isActive ? 0.9 : 0.5, transition: 'stroke 0.3s, opacity 0.3s' }}
+        style={{ stroke: isActive ? glowColor : accentColor, strokeWidth: 2, opacity: isActive ? 0.9 : 0.2, transition: 'stroke 0.3s, opacity 0.3s' }}
       />
       {/* Wide transparent hit area — pointer-events: stroke catches hover anywhere
           along the visible stem without blocking clicks on canvas/nodes around it. */}
@@ -732,27 +784,33 @@ function BokehNode({ id }) {
     }
   };
 
-  const dotColor = status === 'rendering' ? '#fb923c'
-    : status === 'done' ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : '#555';
+  const shellStatus = status === 'rendering' ? 'running'
+    : status === 'done' ? 'done'
+    : status === 'error' ? 'error'
+    : effectiveUrl ? 'ready' : 'idle';
 
   // Estimated time = duration * (work_res / 720) ~scales with processing res
   // 15s @ 720p = 53s observed → ~3.5x duration. Scale linearly with maxDim/720.
   const estSec = durationSec * 3.5 * Math.max(1, (maxDim || 720) / 720);
 
   return (
-    <div className="cv-node cv-suno nowheel" style={{ '--status-color': dotColor, minWidth: 340 }}>
+    <div className={`${nsShellClass('cv-bokeh', shellStatus)} nowheel`} style={{ '--node-accent': '#a78bfa' }}>
       <NodeDeleteBtn nodeId={id} />
-      <HandleWithTip type="target" position={Position.Left} id="video-in" tip="video ← wire any node emitting { url } or { localPath } (FFmpeg grade output, Drive download, etc)" />
-      <HandleWithTip type="source" position={Position.Right} id="video-out" tip="composited mp4 (sharp subject + blurred bg + audio) → wire to Cartesian / Stack / Postiz" />
+      <span className="ns-port-label ns-port-label--left">VIDEO</span>
+      <HandleWithTip type="target" position={Position.Left} id="video-in" className="ns-handle" tip="video ← wire any node emitting { url } or { localPath } (FFmpeg grade output, Drive download, etc)" />
+      <span className="ns-port-label ns-port-label--right">MP4</span>
+      <HandleWithTip type="source" position={Position.Right} id="video-out" className="ns-handle" tip="composited mp4 (sharp subject + blurred bg + audio) → wire to Cartesian / Stack / Postiz" />
 
-      <div className="cv-suno-header">
-        <div className="cv-suno-dot" />
-        <span>BOKEH</span>
-        {status === 'rendering' && <span className="cv-suno-stat cv-suno-stat-running">rendering…</span>}
-        {status === 'done' && <span className="cv-suno-stat cv-suno-stat-done">✓ done</span>}
-        {status === 'error' && <span className="cv-suno-stat cv-suno-stat-error">⚠ error</span>}
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="bokeh" />
+        <div className="ns-id">
+          <span className="ns-title">Bokeh</span>
+          <span className="ns-desc">SUBJECT ISO + BG BLUR</span>
+        </div>
+        <div className="ns-cluster">
+          {status === 'idle' && effectiveUrl && <span className="ns-metric">~{Math.round(estSec)}S EST</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {wiredVideo ? (
@@ -769,7 +827,7 @@ function BokehNode({ id }) {
             style={{ flex: 1, boxSizing: 'border-box', minWidth: 0 }}
           />
           <button
-            className="nodrag"
+            className="ns-btn nodrag"
             onClick={(e) => { stop_(e); openFilePicker({
               key: 'bokeh', label: 'a video',
               startDir: '.\\testing-vids',
@@ -777,12 +835,12 @@ function BokehNode({ id }) {
             }, (p) => setManualUrl(p)); }}
             onMouseDown={stop_}
             title="Browse for video"
-            style={{ padding: '6px 9px', fontSize: 13, background: 'var(--bg-card, #1a1a24)', border: '1px solid var(--border, #2a2a35)', borderRadius: 4, cursor: 'pointer' }}
+            style={{ flex: '0 0 auto' }}
           >📁</button>
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 6, marginBottom: 6, fontSize: 11 }}>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 6, fontSize: 11, padding: '0 14px' }}>
         <label className="nodrag" onClick={stop_} onMouseDown={stop_} style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 10, opacity: 0.7 }}>start (s)</div>
           <input type="number" step="0.5" min="0" value={startSec} className="nodrag"
@@ -799,7 +857,7 @@ function BokehNode({ id }) {
         </label>
       </div>
 
-      <div style={{ display: 'flex', gap: 6, marginBottom: 6, fontSize: 11 }}>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 6, fontSize: 11, padding: '0 14px' }}>
         <label className="nodrag" onClick={stop_} onMouseDown={stop_} style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 10, opacity: 0.7 }}>blur σ</div>
           <input type="number" step="1" min="4" max="60" value={blurSigma} className="nodrag"
@@ -816,35 +874,22 @@ function BokehNode({ id }) {
         </label>
       </div>
 
-      <div style={{ fontSize: 10, opacity: 0.7, marginBottom: 2 }}>working res (lower = faster)</div>
-      <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+      <div style={{ fontSize: 10, opacity: 0.7, marginBottom: 2, padding: '0 14px' }}>working res (lower = faster)</div>
+      <div className="ns-actions" style={{ margin: '0 14px 8px' }}>
         {[720, 1280, 1920, 0].map(d => {
           const isActive = d === maxDim;
           const label = d === 0 ? 'native' : `${d}p`;
           return (
             <button
               key={d}
-              className="nodrag"
+              className="ns-btn nodrag"
               onClick={(e) => { stop_(e); setMaxDim(d); }}
               onMouseDown={stop_}
-              style={{
-                flex: 1, fontSize: 11, padding: '4px 4px',
-                border: `1.5px solid ${isActive ? '#a78bfa' : '#333'}`,
-                background: isActive ? '#a78bfa1f' : 'transparent',
-                color: isActive ? '#a78bfa' : '#aaa',
-                borderRadius: 3, cursor: 'pointer',
-                boxSizing: 'border-box', minWidth: 0,
-              }}
+              style={isActive ? { borderColor: '#a78bfa', background: '#a78bfa1f', color: '#a78bfa' } : undefined}
             >{label}</button>
           );
         })}
       </div>
-
-      {effectiveUrl && status === 'idle' && (
-        <div style={{ fontSize: 10, opacity: 0.7, marginBottom: 6 }}>
-          est. ~{Math.round(estSec)}s on CPU
-        </div>
-      )}
 
       {error && <div className="cv-suno-err">{error}</div>}
 
@@ -860,17 +905,19 @@ function BokehNode({ id }) {
         </div>
       )}
 
-      <button
-        className="cv-suno-btn nodrag"
-        onClick={(e) => { stop_(e); render(); }}
-        onMouseDown={stop_}
-        disabled={status === 'rendering' || !effectiveUrl}
-      >
-        {status === 'rendering' ? 'rendering…'
-          : status === 'done' ? '↻ re-render'
-          : !effectiveUrl ? 'wire video in first'
-          : '↪ render bokeh'}
-      </button>
+      <div className="ns-actions" style={{ margin: '6px 14px 12px' }}>
+        <button
+          className="ns-btn ns-btn-primary nodrag"
+          onClick={(e) => { stop_(e); render(); }}
+          onMouseDown={stop_}
+          disabled={status === 'rendering' || !effectiveUrl}
+        >
+          {status === 'rendering' ? 'rendering…'
+            : status === 'done' ? '↻ re-render'
+            : !effectiveUrl ? 'wire video in first'
+            : '↪ render bokeh'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -1014,25 +1061,31 @@ function AudioVisualizerNode({ id }) {
     }
   };
 
-  const dotColor = status === 'rendering' ? '#fb923c'
-    : status === 'done' ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : '#555';
+  const shellStatus = status === 'rendering' ? 'running'
+    : status === 'done' ? 'done'
+    : status === 'error' ? 'error'
+    : audioUrl ? 'ready' : 'idle';
 
   const activePreset = AUDIO_VIZ_PRESETS.find(p => p.id === preset);
 
   return (
-    <div className="cv-node cv-suno nowheel" style={{ '--status-color': dotColor, minWidth: 360 }}>
+    <div className={`${nsShellClass('cv-audio-viz', shellStatus)} nowheel`} style={{ '--node-accent': '#a78bfa' }}>
       <NodeDeleteBtn nodeId={id} />
-      <HandleWithTip type="target" position={Position.Left}  id="audio-in"  tip="audio ← wire Suno output (uses localPath/sounds-suno for fast fetch, falls back to CDN url)" />
-      <HandleWithTip type="source" position={Position.Right} id="video-out" tip="rendered mp4 (viz + audio baked in) → wire to Cartesian / Stack / Postiz" />
+      <span className="ns-port-label ns-port-label--left">AUDIO</span>
+      <HandleWithTip type="target" position={Position.Left}  id="audio-in" className="ns-handle" tip="audio ← wire Suno output (uses localPath/sounds-suno for fast fetch, falls back to CDN url)" />
+      <span className="ns-port-label ns-port-label--right">MP4</span>
+      <HandleWithTip type="source" position={Position.Right} id="video-out" className="ns-handle" tip="rendered mp4 (viz + audio baked in) → wire to Cartesian / Stack / Postiz" />
 
-      <div className="cv-suno-header">
-        <div className="cv-suno-dot" />
-        <span>AUDIO · VIZ</span>
-        {status === 'rendering' && <span className="cv-suno-stat cv-suno-stat-running">rendering…</span>}
-        {status === 'done' && <span className="cv-suno-stat cv-suno-stat-done">✓ done</span>}
-        {status === 'error' && <span className="cv-suno-stat cv-suno-stat-error">⚠ error</span>}
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="audio-viz" />
+        <div className="ns-id">
+          <span className="ns-title">Audio Visualizer</span>
+          <span className="ns-desc">ASCII/CRT MUSIC VIZ</span>
+        </div>
+        <div className="ns-cluster">
+          {audioDuration > 0 && <span className="ns-metric">{audioDuration.toFixed(0)}S</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {wiredAudio ? (
@@ -1040,33 +1093,30 @@ function AudioVisualizerNode({ id }) {
           🎵 wire audio · {audioTitle ? `"${audioTitle.slice(0, 28)}" · ` : ''}{audioDuration ? `${audioDuration.toFixed(1)}s` : 'unknown duration'}
         </div>
       ) : (
-        <div style={{ fontSize: 10, opacity: 0.6, padding: 6, border: '1px dashed #444', borderRadius: 3, marginBottom: 6 }}>
+        <div style={{ fontSize: 10, opacity: 0.6, padding: 6, border: '1px dashed #444', borderRadius: 3, margin: '0 14px 6px' }}>
           wire a Suno node (or anything emitting {`{ url, type: 'audio' }`}) into the left handle
         </div>
       )}
 
       {/* Style picker — 2×2 grid */}
-      <div style={{ fontSize: 10, opacity: 0.7, marginTop: 4, marginBottom: 4 }}>STYLE</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4, marginBottom: 8, padding: '0 2px', boxSizing: 'border-box' }}>
+      <div className="ns-section-label" style={{ margin: '4px 14px' }}>STYLE</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4, margin: '0 14px 8px', boxSizing: 'border-box' }}>
         {AUDIO_VIZ_STYLES.map(s => {
           const isActive = s.id === style;
           return (
             <button
               key={s.id}
-              className="nodrag"
+              className="ns-btn nodrag"
               onClick={(e) => { stop_(e); setStyleP(s.id); }}
               onMouseDown={stop_}
               title={s.desc}
               style={{
-                fontSize: 11,
-                padding: '5px 6px',
-                border: `1.5px solid ${isActive ? activePreset.color : '#333'}`,
-                background: isActive ? `${activePreset.color}1f` : 'transparent',
-                color: isActive ? activePreset.color : '#aaa',
-                borderRadius: 3,
-                cursor: 'pointer',
                 textAlign: 'left',
-                boxSizing: 'border-box', minWidth: 0,
+                ...(isActive ? {
+                  borderColor: activePreset.color,
+                  background: `${activePreset.color}1f`,
+                  color: activePreset.color,
+                } : null),
               }}
             >
               {s.label}
@@ -1076,8 +1126,8 @@ function AudioVisualizerNode({ id }) {
       </div>
 
       {/* Preset color row */}
-      <div style={{ fontSize: 10, opacity: 0.7, marginBottom: 4 }}>ACCENT</div>
-      <div style={{ display: 'flex', gap: 4, marginBottom: 8, padding: '0 2px', boxSizing: 'border-box' }}>
+      <div className="ns-section-label" style={{ margin: '0 14px 4px' }}>ACCENT</div>
+      <div style={{ display: 'flex', gap: 4, margin: '0 14px 8px', boxSizing: 'border-box' }}>
         {AUDIO_VIZ_PRESETS.map(p => {
           const isActive = p.id === preset;
           return (
@@ -1102,26 +1152,20 @@ function AudioVisualizerNode({ id }) {
       </div>
 
       {/* Aspect ratio */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 8, padding: '0 2px', boxSizing: 'border-box' }}>
+      <div className="ns-actions" style={{ margin: '0 14px 8px' }}>
         {AUDIO_VIZ_ASPECTS.map(a => {
           const isActive = a.id === aspect;
           return (
             <button
               key={a.id}
-              className="nodrag"
+              className="ns-btn nodrag"
               onClick={(e) => { stop_(e); setAspectP(a.id); }}
               onMouseDown={stop_}
-              style={{
-                flex: 1,
-                fontSize: 11,
-                padding: '4px 4px',
-                border: `1.5px solid ${isActive ? activePreset.color : '#333'}`,
-                background: isActive ? `${activePreset.color}1f` : 'transparent',
-                color: isActive ? activePreset.color : '#aaa',
-                borderRadius: 3,
-                cursor: 'pointer',
-                boxSizing: 'border-box', minWidth: 0,
-              }}
+              style={isActive ? {
+                borderColor: activePreset.color,
+                background: `${activePreset.color}1f`,
+                color: activePreset.color,
+              } : undefined}
             >
               {a.label}
             </button>
@@ -1130,7 +1174,7 @@ function AudioVisualizerNode({ id }) {
       </div>
 
       {/* CRT effect toggles */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 10, marginBottom: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 10, margin: '0 14px 8px' }}>
         <label className="nodrag" onClick={stop_} onMouseDown={stop_} style={{ display: 'flex', alignItems: 'center', gap: 3, cursor: 'pointer' }}>
           <input type="checkbox" checked={scanlines} onChange={(e) => { stop_(e); setScanlines(e.target.checked); setResult(null); }} onClick={stop_} onMouseDown={stop_} />
           scanlines
@@ -1163,17 +1207,19 @@ function AudioVisualizerNode({ id }) {
         </div>
       )}
 
-      <button
-        className="cv-suno-btn nodrag"
-        onClick={(e) => { stop_(e); render(); }}
-        onMouseDown={stop_}
-        disabled={status === 'rendering' || !audioUrl}
-      >
-        {status === 'rendering' ? 'rendering viz…'
-          : status === 'done' ? '↻ re-render'
-          : !audioUrl ? 'wire audio in first'
-          : '↪ render audio viz'}
-      </button>
+      <div className="ns-actions" style={{ margin: '6px 14px 12px' }}>
+        <button
+          className="ns-btn ns-btn-primary nodrag"
+          onClick={(e) => { stop_(e); render(); }}
+          onMouseDown={stop_}
+          disabled={status === 'rendering' || !audioUrl}
+        >
+          {status === 'rendering' ? 'rendering viz…'
+            : status === 'done' ? '↻ re-render'
+            : !audioUrl ? 'wire audio in first'
+            : '↪ render audio viz'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -1527,32 +1573,40 @@ function ScriptEffectPinner({ id }) {
     }
   };
 
-  // ── Status color ───────────────────────────────────────────────────────
-  const dotColor = status === 'rendering' ? '#fb923c'
-    : status === 'done' ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : '#555';
+  // ── Status ─────────────────────────────────────────────────────────────
+  const shellStatus = status === 'rendering' ? 'running'
+    : status === 'done' ? 'done'
+    : status === 'error' ? 'error'
+    : (words.length > 0 && pins.length > 0) ? 'ready' : 'idle';
 
   const activeEffect = EFFECTS.find(e => e.id === activeEffectId);
 
   return (
-    <div className="cv-node cv-suno nowheel" style={{ '--status-color': dotColor, minWidth: 440, maxWidth: 520 }}>
+    <div className={`${nsShellClass('cv-script-pinner', shellStatus)} nowheel`} style={{ '--node-accent': '#fbbf24' }}>
       <NodeDeleteBtn nodeId={id} />
-      <HandleWithTip type="target" position={Position.Left} id="script-in"     style={{ top: '20%' }} tip="script ← wire any text source (Niche Script Gen, MindWire, etc.)" />
-      <HandleWithTip type="target" position={Position.Left} id="transcript-in" style={{ top: '50%' }} tip="transcript ← wire { words: [{text,start,end},...] } from Scribe/Whisper, OR paste JSON below" />
-      <HandleWithTip type="source" position={Position.Right} id="beats-out"   style={{ top: '40%' }} tip="beats[] → raw operator-curated beats array for any downstream renderer" />
-      <HandleWithTip type="source" position={Position.Right} id="overlay-out" style={{ top: '70%' }} tip="rendered transparent .webm → drop into Cartesian / Stack Video / FFmpeg as overlay layer" />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '20%' }}>SCRIPT</span>
+      <HandleWithTip type="target" position={Position.Left} id="script-in"     className="ns-handle" style={{ top: '20%' }} tip="script ← wire any text source (Niche Script Gen, MindWire, etc.)" />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '50%' }}>WORDS</span>
+      <HandleWithTip type="target" position={Position.Left} id="transcript-in" className="ns-handle" style={{ top: '50%' }} tip="transcript ← wire { words: [{text,start,end},...] } from Scribe/Whisper, OR paste JSON below" />
+      <span className="ns-port-label ns-port-label--right" style={{ top: '40%' }}>BEATS</span>
+      <HandleWithTip type="source" position={Position.Right} id="beats-out"   className="ns-handle" style={{ top: '40%' }} tip="beats[] → raw operator-curated beats array for any downstream renderer" />
+      <span className="ns-port-label ns-port-label--right" style={{ top: '70%' }}>OVERLAY</span>
+      <HandleWithTip type="source" position={Position.Right} id="overlay-out" className="ns-handle" style={{ top: '70%' }} tip="rendered transparent .webm → drop into Cartesian / Stack Video / FFmpeg as overlay layer" />
 
-      <div className="cv-suno-header">
-        <div className="cv-suno-dot" />
-        <span>SCRIPT · EFFECT · PINNER</span>
-        {status === 'rendering' && <span className="cv-suno-stat cv-suno-stat-running">rendering…</span>}
-        {status === 'done' && <span className="cv-suno-stat cv-suno-stat-done">✓ overlay ready</span>}
-        {status === 'error' && <span className="cv-suno-stat cv-suno-stat-error">⚠ error</span>}
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="script-pinner" />
+        <div className="ns-id">
+          <span className="ns-title">Script Effect Pinner</span>
+          <span className="ns-desc">PIN EFFECTS TO WORDS</span>
+        </div>
+        <div className="ns-cluster">
+          {pins.length > 0 && <span className="ns-metric">{pins.length} PINS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Wire indicators */}
-      <div style={{ display: 'flex', gap: 8, fontSize: 10, opacity: 0.8, marginBottom: 6 }}>
+      <div style={{ display: 'flex', gap: 8, fontSize: 10, opacity: 0.8, margin: '0 14px 6px' }}>
         <span>{script ? '📌 script ✓' : '○ no script'}</span>
         <span>·</span>
         <span>{words.length > 0 ? `📜 ${words.length} words · ${durationSec.toFixed(1)}s` : '○ no transcript'}</span>
@@ -1560,7 +1614,7 @@ function ScriptEffectPinner({ id }) {
 
       {/* Script preview (collapsed by default — read-only context) */}
       {script && (
-        <details style={{ marginBottom: 6 }}>
+        <details style={{ margin: '0 14px 6px' }}>
           <summary className="nodrag" onClick={stop_} onMouseDown={stop_} style={{ fontSize: 10, opacity: 0.7, cursor: 'pointer' }}>
             script preview ({script.length} chars)
           </summary>
@@ -1583,7 +1637,7 @@ function ScriptEffectPinner({ id }) {
             onClick={stop_} onMouseDown={stop_}
           />
           <button
-            className="nodrag"
+            className="ns-btn nodrag"
             onClick={(e) => { stop_(e); openFilePicker({
               key: 'script-pinner-json', label: 'a transcript JSON',
               startDir: '.\\testing-vids\\edit\\transcripts',
@@ -1597,7 +1651,7 @@ function ScriptEffectPinner({ id }) {
             }); }}
             onMouseDown={stop_}
             title="Browse for transcript JSON file"
-            style={{ marginTop: 4, padding: '5px 10px', fontSize: 11, background: 'var(--bg-card, #1a1a24)', border: '1px solid var(--border, #2a2a35)', borderRadius: 4, cursor: 'pointer', color: 'var(--text, #e8e8e8)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            style={{ marginTop: 4, flex: '0 0 auto' }}
           >📁 Load JSON file…</button>
         </div>
       )}
@@ -1605,30 +1659,28 @@ function ScriptEffectPinner({ id }) {
       {/* Active effect picker — grid of 10 */}
       {words.length > 0 && (
         <>
-          <div style={{ fontSize: 10, opacity: 0.7, marginTop: 4, marginBottom: 4 }}>
+          <div className="ns-section-label" style={{ margin: '4px 14px' }}>
             ACTIVE EFFECT — pick one, then click words below to pin
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, marginBottom: 8, padding: '0 2px', boxSizing: 'border-box' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 4, margin: '0 14px 8px', boxSizing: 'border-box' }}>
             {EFFECTS.map(ef => {
               const isActive = ef.id === activeEffectId;
               return (
                 <button
                   key={ef.id}
-                  className="nodrag"
+                  className="ns-btn nodrag"
                   onClick={(e) => { stop_(e); setActiveEffectId(ef.id); }}
                   onMouseDown={stop_}
                   title={ef.desc}
                   style={{
-                    fontSize: 10,
-                    padding: '5px 3px',
-                    border: `1.5px solid ${isActive ? ef.color : '#333'}`,
-                    background: isActive ? `${ef.color}22` : 'transparent',
-                    color: isActive ? ef.color : '#aaa',
-                    borderRadius: 3,
-                    cursor: 'pointer',
                     textAlign: 'center',
                     lineHeight: 1.2,
-                    boxSizing: 'border-box', minWidth: 0,
+                    whiteSpace: 'normal',
+                    ...(isActive ? {
+                      borderColor: ef.color,
+                      background: `${ef.color}22`,
+                      color: ef.color,
+                    } : null),
                   }}
                 >
                   <div style={{ fontSize: 14, marginBottom: 2 }}>{ef.icon}</div>
@@ -1639,7 +1691,7 @@ function ScriptEffectPinner({ id }) {
           </div>
 
           {/* Transcript word-pinning area */}
-          <div style={{ fontSize: 10, opacity: 0.7, marginBottom: 4 }}>
+          <div className="ns-section-label" style={{ margin: '0 14px 4px' }}>
             TRANSCRIPT — click a word to pin <span style={{ color: activeEffect?.color }}>{activeEffect?.label}</span>
           </div>
           <div className="nodrag"
@@ -1649,7 +1701,7 @@ function ScriptEffectPinner({ id }) {
               padding: 8, border: '1px solid #333', borderRadius: 3,
               maxHeight: 200, overflowY: 'auto',
               background: '#0a0a0f',
-              marginBottom: 8,
+              margin: '0 14px 8px',
             }}
           >
             {words.map((w, idx) => {
@@ -1683,10 +1735,10 @@ function ScriptEffectPinner({ id }) {
           {/* Pinned beats list */}
           {pins.length > 0 && (
             <>
-              <div style={{ fontSize: 10, opacity: 0.7, marginBottom: 4 }}>
+              <div className="ns-section-label" style={{ margin: '0 14px 4px' }}>
                 PINNED ({pins.length}) — duration ≈ {durationSec.toFixed(1)}s
               </div>
-              <div style={{ maxHeight: 140, overflowY: 'auto', border: '1px solid #333', borderRadius: 3, padding: 4, marginBottom: 8 }}>
+              <div style={{ maxHeight: 140, overflowY: 'auto', border: '1px solid #333', borderRadius: 3, padding: 4, margin: '0 14px 8px' }}>
                 {pins.map(pin => {
                   const effect = EFFECTS.find(e => e.id === pin.effectId);
                   const word = words[pin.wordIdx];
@@ -1777,21 +1829,23 @@ function ScriptEffectPinner({ id }) {
         </div>
       )}
 
-      <button
-        className="cv-suno-btn nodrag"
-        onClick={(e) => { stop_(e); renderClips(); }}
-        onMouseDown={stop_}
-        disabled={status === 'rendering' || pins.length === 0 || words.length === 0}
-      >
-        {(() => {
-          if (status === 'rendering') return 'rendering clips…';
-          if (pins.length === 0) return 'pin at least 1 effect to render';
-          const pending = pins.filter(p => !renderedClips[p.id]).length;
-          if (pending === 0) return `↻ re-render all (${pins.length})`;
-          if (pending === pins.length) return `↪ render ${pins.length} clip${pins.length === 1 ? '' : 's'}`;
-          return `↪ render ${pending} new clip${pending === 1 ? '' : 's'} (${pins.length - pending} cached)`;
-        })()}
-      </button>
+      <div className="ns-actions" style={{ margin: '6px 14px 12px' }}>
+        <button
+          className="ns-btn ns-btn-primary nodrag"
+          onClick={(e) => { stop_(e); renderClips(); }}
+          onMouseDown={stop_}
+          disabled={status === 'rendering' || pins.length === 0 || words.length === 0}
+        >
+          {(() => {
+            if (status === 'rendering') return 'rendering clips…';
+            if (pins.length === 0) return 'pin at least 1 effect to render';
+            const pending = pins.filter(p => !renderedClips[p.id]).length;
+            if (pending === 0) return `↻ re-render all (${pins.length})`;
+            if (pending === pins.length) return `↪ render ${pins.length} clip${pins.length === 1 ? '' : 's'}`;
+            return `↪ render ${pending} new clip${pending === 1 ? '' : 's'} (${pins.length - pending} cached)`;
+          })()}
+        </button>
+      </div>
     </div>
   );
 }
@@ -2019,37 +2073,43 @@ function PostizNode({ id }) {
     }
   };
 
-  const dotColor = status === 'posting' || status === 'uploading' || status === 'loading-accounts' ? '#a78bfa'
-    : status === 'done' ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : '#555';
+  const shellStatus = status === 'posting' || status === 'uploading' || status === 'loading-accounts' ? 'running'
+    : status === 'done' ? 'done'
+    : status === 'error' ? 'error'
+    : canPost ? 'ready' : 'idle';
 
   return (
-    <div className="cv-node cv-suno nowheel" style={{ '--status-color': dotColor }}>
+    <div className={`${nsShellClass('cv-postiz', shellStatus)} nowheel`} style={{ '--node-accent': '#a78bfa' }}>
       <NodeDeleteBtn nodeId={id} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>CAPTION</span>
       <HandleWithTip
         type="target"
         position={Position.Left}
         id="caption-in"
+        className="ns-handle"
         style={{ top: '30%' }}
         tip="caption ← wire any text source (script gen, transcript, mindwire)"
       />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>MEDIA</span>
       <HandleWithTip
         type="target"
         position={Position.Left}
         id="media-in"
+        className="ns-handle"
         style={{ top: '70%' }}
         tip="media ← wire Cartesian / Stack Video / Suno / KIE Img2Vid url-emitting node"
       />
 
-      <div className="cv-suno-header">
-        <div className="cv-suno-dot" />
-        <span>POSTIZ</span>
-        {status === 'loading-accounts' && <span className="cv-suno-stat cv-suno-stat-running">loading…</span>}
-        {status === 'uploading' && <span className="cv-suno-stat cv-suno-stat-running">uploading…</span>}
-        {status === 'posting' && <span className="cv-suno-stat cv-suno-stat-running">posting…</span>}
-        {status === 'done' && <span className="cv-suno-stat cv-suno-stat-done">✓ done</span>}
-        {status === 'error' && <span className="cv-suno-stat cv-suno-stat-error">⚠ error</span>}
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="postiz" />
+        <div className="ns-id">
+          <span className="ns-title">Postiz</span>
+          <span className="ns-desc">SCHEDULE TO 28+ SOCIALS</span>
+        </div>
+        <div className="ns-cluster">
+          {accounts.length > 0 && <span className="ns-metric">{selectedIds.length}/{accounts.length} ACCTS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {upstreamCaption && (
@@ -2113,17 +2173,19 @@ function PostizNode({ id }) {
         >{showKey ? '◉' : '○'}</button>
       </div>
 
-      <button
-        className="cv-suno-model-toggle nodrag"
-        onClick={(e) => { stop_(e); loadAccounts(); }}
-        onMouseDown={stop_}
-        disabled={!apiKey || status === 'loading-accounts'}
-      >
-        {accounts.length ? `↻ refresh accounts (${accounts.length})` : '↓ load accounts'}
-      </button>
+      <div className="ns-actions" style={{ margin: '4px 14px 0' }}>
+        <button
+          className="ns-btn nodrag"
+          onClick={(e) => { stop_(e); loadAccounts(); }}
+          onMouseDown={stop_}
+          disabled={!apiKey || status === 'loading-accounts'}
+        >
+          {accounts.length ? `↻ refresh accounts (${accounts.length})` : '↓ load accounts'}
+        </button>
+      </div>
 
       {accounts.length > 0 && (
-        <div style={{ display: 'block', boxSizing: 'border-box', width: 'calc(100% - 28px)', margin: '4px 14px 0', maxHeight: 180, overflowY: 'auto', overflowX: 'hidden', border: '1px solid #333', borderRadius: 3, padding: 4 }}>
+        <div style={{ display: 'block', boxSizing: 'border-box', margin: '4px 14px 0', maxHeight: 180, overflowY: 'auto', overflowX: 'hidden', border: '1px solid #333', borderRadius: 3, padding: 4 }}>
           {accounts.map((acct, i) => {
             const acctId = acct.id || acct.integrationId || acct.uuid || `idx-${i}`;
             const primary = acct.name || acct.profile || acct.username || acct.displayName || acct.handle || acct.title || acct.label || '';
@@ -2166,17 +2228,19 @@ function PostizNode({ id }) {
         </div>
       )}
 
-      <button
-        className="cv-suno-btn nodrag"
-        onClick={(e) => { stop_(e); post(); }}
-        onMouseDown={stop_}
-        disabled={!canPost}
-      >
-        {status === 'uploading' ? 'uploading media…'
-          : status === 'posting' ? 'posting…'
-          : status === 'done' ? 'post again'
-          : (mode === 'draft' ? 'save draft' : mode === 'now' ? 'post now' : mode === 'slot' ? 'schedule (next slot)' : 'schedule')}
-      </button>
+      <div className="ns-actions" style={{ margin: '6px 14px 12px' }}>
+        <button
+          className="ns-btn ns-btn-primary nodrag"
+          onClick={(e) => { stop_(e); post(); }}
+          onMouseDown={stop_}
+          disabled={!canPost}
+        >
+          {status === 'uploading' ? 'uploading media…'
+            : status === 'posting' ? 'posting…'
+            : status === 'done' ? 'post again'
+            : (mode === 'draft' ? 'save draft' : mode === 'now' ? 'post now' : mode === 'slot' ? 'schedule (next slot)' : 'schedule')}
+        </button>
+      </div>
     </div>
   );
 }
@@ -2191,16 +2255,25 @@ function AreciboRecapNode({id}) {
 
   const cols = recap?.grid?.cols || 23;
   const rows = recap?.grid?.rows || 41;
+  const shellStatus = busy || rendering ? 'running' : out.error ? 'error' : recap ? 'done' : 'idle';
 
   return (
-    <div className="cv-node cv-arecibo" style={{'--status-color': recap ? '#2ee6a6' : '#555', '--node-accent': '#2ee6a6'}}>
+    <div className={nsShellClass('cv-arecibo', shellStatus)} style={{'--node-accent': '#2ee6a6'}}>
       <NodeDeleteBtn nodeId={id} />
-      <div className="cv-arecibo-header">
-        <div className="cv-arecibo-dot" />
-        <span className="cv-arecibo-title">Arecibo Recap</span>
-        <span className="cv-arecibo-badge">{recap ? recap.weekLabel : '23×41'}</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="arecibo-recap" />
+        <div className="ns-id">
+          <span className="ns-title">Arecibo Recap</span>
+          <span className="ns-desc">WEEKLY 943-BIT CIPHER</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{recap ? recap.weekLabel : '23×41'}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
+      <div className="ns-body">
       {recap && (
         <div className="cv-arecibo-grid-wrap">
           <svg viewBox={`0 0 ${cols * 4} ${rows * 4}`} className="cv-arecibo-grid">
@@ -2223,17 +2296,22 @@ function AreciboRecapNode({id}) {
       )}
       {out.error && <div className="cv-niche-error">{out.error}</div>}
 
-      <button className="cv-btn cv-btn-arecibo" disabled={busy}
-        onClick={(e) => { e.stopPropagation(); onAreciboRecap(id); }}>
-        {busy ? 'Reading the week…' : recap ? 'Regenerate' : 'Generate Recap'}
-      </button>
-      {recap && (
-        <button className="cv-btn cv-btn-arecibo" disabled={rendering}
-          onClick={(e) => { e.stopPropagation(); onAreciboRender(id); }}>
-          {rendering ? 'Transmitting…' : 'Render Transmission'}
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary" disabled={busy}
+          onClick={(e) => { e.stopPropagation(); onAreciboRecap(id); }}>
+          {busy ? 'Reading the week…' : recap ? 'Regenerate' : 'Generate Recap'}
         </button>
-      )}
-      <Handle type="source" position={Position.Right} id="recap-out" />
+        {recap && (
+          <button className="ns-btn" disabled={rendering}
+            onClick={(e) => { e.stopPropagation(); onAreciboRender(id); }}>
+            {rendering ? 'Transmitting…' : 'Render Transmission'}
+          </button>
+        )}
+      </div>
+      </div>
+
+      <span className="ns-port-label ns-port-label--right">RECAP</span>
+      <Handle type="source" position={Position.Right} id="recap-out" className="ns-handle" />
     </div>
   );
 }
@@ -2632,6 +2710,8 @@ function GamiNode({ id }) {
   const imageUrl = gamiResult?.url || '';
   const statusColors = { idle: '#555', submitting: '#C9A227', polling: '#e85d75', done: '#00FFFF', error: '#e74c3c' };
   const statusLabels = { idle: 'Ready', submitting: 'Submitting...', polling: `Generating (${elapsed}s)`, done: 'Complete', error: gamiResult?.error || 'Failed' };
+  const shellStatus = { submitting: 'running', polling: 'running', done: 'done', error: 'error' }[status]
+    || (prompt && apiKey ? 'ready' : 'idle');
 
   const copy = async () => {
     if (!prompt) return;
@@ -2644,14 +2724,21 @@ function GamiNode({ id }) {
   const copyUrl = async () => { if (imageUrl) { await navigator.clipboard.writeText(imageUrl).catch(() => {}); setUrlCopied(true); setTimeout(() => setUrlCopied(false), 1500); } };
 
   return (
-    <div className="cv-node cv-gami" style={{ '--gami-status': statusColors[status] }}>
+    <div className={nsShellClass('cv-gami', shellStatus)} style={{ '--node-accent': '#C9A227' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="in" />
+      <Handle type="target" position={Position.Left} id="in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">CONTEXT</span>
 
-      <div className="cv-gami-header">
-        <span className="cv-gami-diamond">◆</span>
-        <span className="cv-gami-title">16-GAMI</span>
-        <span className="cv-gami-badge">Nano Banana</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="gami" />
+        <div className="ns-id">
+          <span className="ns-title">16-GAMI</span>
+          <span className="ns-desc">ORIGAMI · NANO BANANA</span>
+        </div>
+        <div className="ns-cluster">
+          {agent && <span className="ns-metric">{elCount}/3 EL</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Agent selector */}
@@ -2732,13 +2819,16 @@ function GamiNode({ id }) {
       )}
 
       {/* Generate button */}
-      <button className="cv-btn cv-btn-gami"
-        disabled={!prompt || !apiKey || status === 'submitting' || status === 'polling'}
-        onClick={(e) => { e.stopPropagation(); onGamiGenerate(apiKey, prompt, resolution, aspectRatio); }}>
-        {status === 'polling' ? 'Generating...' : status === 'done' ? 'Regenerate' : 'Generate Image'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!prompt || !apiKey || status === 'submitting' || status === 'polling'}
+          onClick={(e) => { e.stopPropagation(); onGamiGenerate(apiKey, prompt, resolution, aspectRatio); }}>
+          {status === 'polling' ? 'Generating...' : status === 'done' ? 'Regenerate' : 'Generate Image'}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="out" />
+      <span className="ns-port-label ns-port-label--right">IMAGE</span>
+      <Handle type="source" position={Position.Right} id="out" className="ns-handle" />
     </div>
   );
 }
@@ -2788,7 +2878,7 @@ function NicheGenNode({ id, data }) {
   const hasApiKey = !!anthropicApiKey;
   const hasTopic = !!(topic.trim() || scraperInput);
 
-  const statusColors = { idle: '#555', generating: '#e85d75', done: '#00FFFF', error: '#e74c3c' };
+  const shellStatus = { generating: 'running', done: 'done', error: 'error' }[status] || 'idle';
 
   const copyScript = async () => {
     if (!scriptText) return;
@@ -2800,14 +2890,20 @@ function NicheGenNode({ id, data }) {
   const lengthInfo = NICHE_LENGTHS.find(l => l.id === length);
 
   return (
-    <div className={`cv-node cv-niche-gen cv-niche-gen-${status}`} style={{ '--status-color': statusColors[status] }}>
+    <div className={nsShellClass('cv-niche-gen', shellStatus)} style={{ '--node-accent': '#9b59b6' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="scraper-in" />
+      <Handle type="target" position={Position.Left} id="scraper-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">CONTEXT</span>
 
-      <div className="cv-niche-header">
-        <div className="cv-niche-dot" />
-        <span className="cv-niche-title">Script Generator</span>
-        <span className="cv-niche-badge">Niche</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="niche-gen" />
+        <div className="ns-id">
+          <span className="ns-title">Script Gen (Niche)</span>
+          <span className="ns-desc">VISUAL STORYTELLING SCRIPTS</span>
+        </div>
+        <div className="ns-cluster">
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Topic input */}
@@ -2887,14 +2983,17 @@ function NicheGenNode({ id, data }) {
       )}
 
       {/* Generate */}
-      <button className="cv-btn cv-btn-niche-gen"
-        disabled={!hasTopic || !hasApiKey || status === 'generating'}
-        onClick={(e) => { e.stopPropagation(); onNicheGenerate(id, scraperInput || topic.trim(), tone, length, researchLive, recipeId || null); }}>
-        {status === 'generating' ? 'Generating...' : status === 'done' ? 'Regenerate' : 'Generate Script'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!hasTopic || !hasApiKey || status === 'generating'}
+          onClick={(e) => { e.stopPropagation(); onNicheGenerate(id, scraperInput || topic.trim(), tone, length, researchLive, recipeId || null); }}>
+          {status === 'generating' ? 'Generating...' : status === 'done' ? 'Regenerate' : 'Generate Script'}
+        </button>
+      </div>
       {!hasApiKey && <div className="cv-niche-hint">Set Anthropic API key in the API panel</div>}
 
-      <Handle type="source" position={Position.Right} id="script-out" />
+      <span className="ns-port-label ns-port-label--right">SCRIPT</span>
+      <Handle type="source" position={Position.Right} id="script-out" className="ns-handle" />
     </div>
   );
 }
@@ -2915,8 +3014,7 @@ function UgcGenNode({ id }) {
   const isDone = resultStatus === 'done' || pipelineStatus === 'done';
   const canGenerate = count === 4;
 
-  const statusColors = { idle: '#555', ready: '#e0922f', generating: '#e85d75', done: '#00FFFF', error: '#e74c3c' };
-  const effectiveStatus = isGenerating ? 'generating' : isDone ? 'done' : canGenerate ? 'ready' : 'idle';
+  const effectiveStatus = isGenerating ? 'running' : isDone ? 'done' : canGenerate ? 'ready' : 'idle';
 
   const [copied, setCopied] = useState(false);
   const [promptCopied, setPromptCopied] = useState(false);
@@ -2933,21 +3031,30 @@ function UgcGenNode({ id }) {
   };
 
   return (
-    <div className={`cv-node cv-ugc-gen cv-ugc-gen-${effectiveStatus}`} style={{ '--status-color': statusColors[effectiveStatus] || '#555', '--node-accent': '#e0922f' }}>
+    <div className={nsShellClass('cv-ugc-gen', effectiveStatus)} style={{ '--node-accent': '#e0922f' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="pp" style={{ top: '15%' }} />
-      <Handle type="target" position={Position.Left} id="hk" style={{ top: '35%' }} />
-      <Handle type="target" position={Position.Left} id="st" style={{ top: '65%' }} />
-      <Handle type="target" position={Position.Left} id="cv" style={{ top: '85%' }} />
+      <Handle type="target" position={Position.Left} id="pp" className="ns-handle" style={{ top: '15%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '15%' }}>PAIN</span>
+      <Handle type="target" position={Position.Left} id="hk" className="ns-handle" style={{ top: '35%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '35%' }}>HOOK</span>
+      <Handle type="target" position={Position.Left} id="st" className="ns-handle" style={{ top: '65%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '65%' }}>TYPE</span>
+      <Handle type="target" position={Position.Left} id="cv" className="ns-handle" style={{ top: '85%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '85%' }}>LEVEL</span>
 
-      <div className="cv-ugc-header">
-        <div className="cv-ugc-dot" />
-        <span className="cv-ugc-title">Script Generator</span>
-        <span className="cv-ugc-badge">UGC</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="ugc-gen" />
+        <div className="ns-id">
+          <span className="ns-title">Script Gen (UGC)</span>
+          <span className="ns-desc">UGC INFLUENCER SCRIPTS</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{count}/4 INPUTS</span>
+          <NsPill status={effectiveStatus} />
+        </div>
       </div>
 
       {charName && <div className="cv-ugc-character">{charName}</div>}
-      <div className="cv-ugc-count">{count}/4 inputs</div>
 
       {/* Input indicators */}
       <div className="cv-carousel-inputs">
@@ -2980,20 +3087,21 @@ function UgcGenNode({ id }) {
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 6, padding: '6px 12px 10px' }}>
-        <button className="cv-btn cv-btn-ugc-gen" style={{ flex: 1 }}
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
           disabled={!canGenerate || isGenerating}
           onClick={(e) => { e.stopPropagation(); onGenerate(id); }}>
           {isGenerating ? 'Generating...' : isDone ? 'Regenerate' : 'Generate Script'}
         </button>
-        <button className="cv-btn cv-btn-sm" style={{ alignSelf: 'center' }}
+        <button className="ns-btn"
           disabled={!canGenerate}
           onClick={(e) => { e.stopPropagation(); handleCopyPrompt(); }}>
           {promptCopied ? 'Copied!' : 'Copy Prompt'}
         </button>
       </div>
 
-      <Handle type="source" position={Position.Right} id="script-out" />
+      <span className="ns-port-label ns-port-label--right">SCRIPT</span>
+      <Handle type="source" position={Position.Right} id="script-out" className="ns-handle" />
     </div>
   );
 }
@@ -3011,17 +3119,27 @@ function AvatarFrameNode({ id }) {
   const images = result.images || []; // [{ name, path, url }]
   const scanStatus = result.status || 'idle';
 
+  const shellStatus = scanStatus === 'scanning' ? 'running'
+    : result.error ? 'error'
+    : images.length > 0 ? 'done' : 'idle';
+
   const safeIndex = Math.min(viewIndex, Math.max(images.length - 1, 0));
   const currentImg = images[safeIndex];
 
   return (
-    <div className="cv-node cv-avatar-frame" style={{ '--status-color': images.length > 0 ? '#1abc9c' : '#555', '--node-accent': '#1abc9c' }}>
+    <div className={nsShellClass('cv-avatar-frame', shellStatus)} style={{ '--node-accent': '#1abc9c' }}>
       <NodeDeleteBtn nodeId={id} />
 
-      <div className="cv-avatar-header">
-        <div className="cv-avatar-dot" />
-        <span className="cv-avatar-title">Avatar Frames</span>
-        <span className="cv-avatar-badge">{images.length > 0 ? `${images.length} photos` : 'Folder'}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="avatar-frame" />
+        <div className="ns-id">
+          <span className="ns-title">Avatar Frames</span>
+          <span className="ns-desc">CHARACTER REFERENCE FRAMES</span>
+        </div>
+        <div className="ns-cluster">
+          {images.length > 0 && <span className="ns-metric">{images.length} IMGS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-niche-field" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -3030,7 +3148,7 @@ function AvatarFrameNode({ id }) {
           value={folderPath} onClick={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
           onChange={(e) => savePath(e.target.value)} />
         <button
-          className="nodrag"
+          className="ns-btn nodrag"
           onClick={(e) => { e.stopPropagation(); openFilePicker({
             key: 'avatar-folder', label: 'an avatar folder',
             startDir: folderPath || '.',
@@ -3039,15 +3157,17 @@ function AvatarFrameNode({ id }) {
           }, (p) => savePath(p)); }}
           onMouseDown={(e) => e.stopPropagation()}
           title="Browse for folder"
-          style={{ padding: '6px 9px', fontSize: 13, background: 'var(--bg-card, #1a1a24)', border: '1px solid var(--border, #2a2a35)', borderRadius: 4, cursor: 'pointer' }}
+          style={{ flex: '0 0 auto', fontSize: 12 }}
         >📁</button>
       </div>
 
-      <button className="cv-btn cv-btn-avatar-scan"
-        disabled={!folderPath.trim() || scanStatus === 'scanning'}
-        onClick={(e) => { e.stopPropagation(); syncNodeData(id, { folderPath: folderPath.trim() }); onAvatarScanFolder(id, folderPath.trim()); }}>
-        {scanStatus === 'scanning' ? 'Scanning...' : images.length > 0 ? `Rescan (${images.length})` : 'Scan Folder'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!folderPath.trim() || scanStatus === 'scanning'}
+          onClick={(e) => { e.stopPropagation(); syncNodeData(id, { folderPath: folderPath.trim() }); onAvatarScanFolder(id, folderPath.trim()); }}>
+          {scanStatus === 'scanning' ? 'Scanning...' : images.length > 0 ? `Rescan (${images.length})` : 'Scan Folder'}
+        </button>
+      </div>
 
       {result.error && <div className="cv-niche-error">{result.error}</div>}
 
@@ -3078,7 +3198,8 @@ function AvatarFrameNode({ id }) {
         </div>
       )}
 
-      <Handle type="source" position={Position.Right} id="frames-out" />
+      <span className="ns-port-label ns-port-label--right">FRAMES</span>
+      <Handle type="source" position={Position.Right} id="frames-out" className="ns-handle" />
     </div>
   );
 }
@@ -3122,15 +3243,26 @@ function CharacterSceneNode({ id }) {
 
   const modelLabel = model === 'nano-banana-2' ? 'NB2' : 'GPT-I2I';
 
-  return (
-    <div className="cv-node cv-char-scene" style={{ '--status-color': slides.some(s => s.status === 'done') ? '#e056a0' : '#555', '--node-accent': '#e056a0' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="ref-in" />
+  const shellStatus = isGenerating ? 'running'
+    : result.error ? 'error'
+    : slides.some(s => s.status === 'done') ? 'done' : 'idle';
 
-      <div className="cv-char-scene-header">
-        <div className="cv-char-scene-dot" />
-        <span className="cv-char-scene-title">Character Scene</span>
-        <span className="cv-char-scene-badge">{modelLabel}</span>
+  return (
+    <div className={nsShellClass('cv-char-scene', shellStatus)} style={{ '--node-accent': '#e056a0' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="ref-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">REF</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="char-scene" />
+        <div className="ns-id">
+          <span className="ns-title">Character Scene</span>
+          <span className="ns-desc">SAME FACE · NEW SCENE</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{modelLabel}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Reference status */}
@@ -3143,8 +3275,8 @@ function CharacterSceneNode({ id }) {
 
       {/* Reference image selector */}
       {refImages.length > 1 && (
-        <div className="cv-gami-controls" style={{ padding: '0 12px 4px' }}>
-          <select className="cv-blotato-select" style={{ width: '100%' }} value={safeRefIndex}
+        <div className="ns-actions">
+          <select value={safeRefIndex}
             onClick={(e) => e.stopPropagation()} onChange={(e) => { e.stopPropagation(); setRefIndex(Number(e.target.value)); }}>
             {refImages.map((img, i) => <option key={i} value={i}>{i + 1}. {img.name}</option>)}
           </select>
@@ -3168,18 +3300,18 @@ function CharacterSceneNode({ id }) {
       </div>
 
       {/* Model + Aspect + Resolution */}
-      <div className="cv-gami-controls" style={{ padding: '0 12px 4px', display: 'flex', gap: 4 }}>
-        <select className="cv-blotato-select" style={{ flex: 2 }} value={model}
+      <div className="ns-actions">
+        <select style={{ flex: 2 }} value={model}
           onClick={(e) => e.stopPropagation()} onChange={(e) => { e.stopPropagation(); setModel(e.target.value); }}>
           <option value="nano-banana-2">Nano Banana 2</option>
           <option value="gpt-image-2-image-to-image">GPT Image 2</option>
         </select>
-        <select className="cv-blotato-select" style={{ flex: 1 }} value={aspectRatio}
+        <select style={{ flex: 1 }} value={aspectRatio}
           onClick={(e) => e.stopPropagation()} onChange={(e) => { e.stopPropagation(); setAspectRatio(e.target.value); }}>
           <option value="9:16">9:16</option><option value="1:1">1:1</option><option value="16:9">16:9</option>
           <option value="4:3">4:3</option><option value="3:4">3:4</option><option value="4:5">4:5</option>
         </select>
-        <select className="cv-blotato-select" style={{ flex: 1 }} value={resolution}
+        <select style={{ flex: 1 }} value={resolution}
           onClick={(e) => e.stopPropagation()} onChange={(e) => { e.stopPropagation(); setResolution(e.target.value); }}>
           <option value="1K">1K</option><option value="2K">2K</option><option value="4K">4K</option>
         </select>
@@ -3231,13 +3363,16 @@ function CharacterSceneNode({ id }) {
 
       {result.error && <div className="cv-niche-error">{result.error}</div>}
 
-      <button className="cv-btn cv-btn-char-scene"
-        disabled={!scenePrompt.trim() || isGenerating}
-        onClick={(e) => { e.stopPropagation(); onCharacterSceneGenerate(id, apiKey, scenePrompt, selectedRef, model, aspectRatio, resolution); setExpanded(true); }}>
-        {isGenerating ? 'Generating...' : slides.length > 0 ? 'Regenerate' : 'Generate Scene'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!scenePrompt.trim() || isGenerating}
+          onClick={(e) => { e.stopPropagation(); onCharacterSceneGenerate(id, apiKey, scenePrompt, selectedRef, model, aspectRatio, resolution); setExpanded(true); }}>
+          {isGenerating ? 'Generating...' : slides.length > 0 ? 'Regenerate' : 'Generate Scene'}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="scene-out" />
+      <span className="ns-port-label ns-port-label--right">SCENE</span>
+      <Handle type="source" position={Position.Right} id="scene-out" className="ns-handle" />
     </div>
   );
 }
@@ -3276,7 +3411,8 @@ function ClipSplitterNode({ id }) {
   const clips = result.clips || [];
   const status = result.status || 'idle';
 
-  const statusColors = { idle: '#555', generating: '#e85d75', done: '#00FFFF', error: '#e74c3c' };
+  const shellStatus = { generating: 'running', done: 'done', error: 'error' }[status]
+    || (inputScript ? 'ready' : 'idle');
 
   const safeIndex = Math.min(viewIndex, Math.max(clips.length - 1, 0));
   const currentClip = clips[safeIndex];
@@ -3284,14 +3420,21 @@ function ClipSplitterNode({ id }) {
   const totalDuration = clips.reduce((sum, c) => sum + (c.duration || 0), 0);
 
   return (
-    <div className={`cv-node cv-clip-splitter cv-clip-splitter-${status}`} style={{ '--status-color': statusColors[status] || '#555', '--node-accent': '#e74c3c' }}>
+    <div className={nsShellClass('cv-clip-splitter', shellStatus)} style={{ '--node-accent': '#e74c3c' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="script-in" />
+      <Handle type="target" position={Position.Left} id="script-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">SCRIPT</span>
 
-      <div className="cv-splitter-header">
-        <div className="cv-splitter-dot" />
-        <span className="cv-splitter-title">Clip Splitter</span>
-        <span className="cv-splitter-badge">9s Clips</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="clip-splitter" />
+        <div className="ns-id">
+          <span className="ns-title">Clip Splitter</span>
+          <span className="ns-desc">SCRIPT → 9S CLIPS</span>
+        </div>
+        <div className="ns-cluster">
+          {clips.length > 0 && <span className="ns-metric">{clips.length} CLIPS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {!inputScript && <div className="cv-gami-empty" style={{ padding: '6px 12px' }}>Wire Script Gen (UGC) to left handle</div>}
@@ -3348,13 +3491,16 @@ function ClipSplitterNode({ id }) {
 
       {result.error && <div className="cv-niche-error">{result.error}</div>}
 
-      <button className="cv-btn cv-btn-splitter"
-        disabled={!inputScript || status === 'generating'}
-        onClick={(e) => { e.stopPropagation(); onClipSplit(id, inputScript, character); setExpanded(true); }}>
-        {status === 'generating' ? 'Splitting...' : clips.length > 0 ? 'Re-split' : 'Split Script'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!inputScript || status === 'generating'}
+          onClick={(e) => { e.stopPropagation(); onClipSplit(id, inputScript, character); setExpanded(true); }}>
+          {status === 'generating' ? 'Splitting...' : clips.length > 0 ? 'Re-split' : 'Split Script'}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="clips-out" />
+      <span className="ns-port-label ns-port-label--right">CLIPS</span>
+      <Handle type="source" position={Position.Right} id="clips-out" className="ns-handle" />
     </div>
   );
 }
@@ -3593,16 +3739,28 @@ function UgcVideoNode({ id }) {
     }
   };
 
-  return (
-    <div className="cv-node cv-ugc-video" style={{ '--node-accent': '#e85d75' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="clips-in" style={{ top: '30%' }} />
-      <Handle type="target" position={Position.Left} id="frames-in" style={{ top: '70%' }} />
+  const shellStatus = batchStatus === 'generating' ? 'running'
+    : videos.length > 0 && doneCount === videos.length ? 'done'
+    : pairCount > 0 ? 'ready' : 'idle';
 
-      <div className="cv-ugcvid-header">
-        <div className="cv-ugcvid-dot" />
-        <span className="cv-ugcvid-title">UGC Video</span>
-        <span className="cv-ugcvid-badge">{routeMeta.badge}</span>
+  return (
+    <div className={nsShellClass('cv-ugc-video', shellStatus)} style={{ '--node-accent': '#e85d75' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="clips-in" className="ns-handle" style={{ top: '30%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>CLIPS</span>
+      <Handle type="target" position={Position.Left} id="frames-in" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>FRAMES</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="ugc-video" />
+        <div className="ns-id">
+          <span className="ns-title">UGC Video</span>
+          <span className="ns-desc">KLING 3.0 CLIP BATCH</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{videos.length > 0 ? `${doneCount}/${videos.length}` : routeMeta.badge}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Input status */}
@@ -3621,14 +3779,14 @@ function UgcVideoNode({ id }) {
       </div>
 
       {/* Route selector */}
-      <div className="cv-blotato-field" title="Generation route">
-        <select className="cv-blotato-select" value={route}
+      <div className="ns-actions" title="Generation route">
+        <select value={route}
           onClick={(e) => e.stopPropagation()}
           onChange={(e) => onRouteChange(e.target.value)}>
           {UGC_ROUTES.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
         </select>
         {isHf && (
-          <button className="cv-btn cv-btn-sm" style={{ flex: '0 0 auto', padding: '4px 8px', fontSize: 10 }}
+          <button className="ns-btn" style={{ flex: '0 0 auto' }}
             onClick={(e) => { e.stopPropagation(); refreshCost(hfModelId, clips[0]?.prompt || ''); }}
             disabled={costLoading || !clips[0]?.prompt}
             title="Refresh cost estimate (uses first clip's prompt)">
@@ -3706,31 +3864,28 @@ function UgcVideoNode({ id }) {
       )}
 
       {/* Run Lane — executeGraph engine runs the whole upstream lane */}
-      <button
-        onClick={() => onRunLane(id)}
-        disabled={laneRun.status === 'running'}
-        style={{
-          width: '100%', padding: '6px 10px', marginBottom: 6, border: 'none', borderRadius: 6,
-          cursor: laneRun.status === 'running' ? 'wait' : 'pointer', fontWeight: 700, fontSize: 11,
-          background: 'linear-gradient(135deg, #C9A227, #8a6d1a)', color: '#fff',
-        }}
-      >
-        {laneRun.status === 'running' && laneRun.targetId === id ? '⏳ Running lane…' : '▶ Run Lane'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn"
+          onClick={() => onRunLane(id)}
+          disabled={laneRun.status === 'running'}
+        >
+          {laneRun.status === 'running' && laneRun.targetId === id ? '⏳ Running lane…' : '▶ Run Lane'}
+        </button>
+        <button className="ns-btn ns-btn-primary"
+          disabled={pairCount === 0 || batchStatus === 'generating'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onUgcVideoBatchGenerate(id, { kieKey: apiKey, route, soulId }, clips, frameUrls);
+            setExpanded(true);
+          }}>
+          {batchStatus === 'generating' ? `Generating ${genCount}/${pairCount}...` : doneCount > 0 ? 'Regenerate All' : `Generate All (${pairCount})`}
+        </button>
+      </div>
       {laneRun.status === 'error' && laneRun.targetId === id && (
-        <div style={{ fontSize: 10, color: '#ff6b6b', marginBottom: 6 }}>{laneRun.error}</div>
+        <div className="cv-niche-error">{laneRun.error}</div>
       )}
-
-      <button className="cv-btn cv-btn-ugcvid"
-        disabled={pairCount === 0 || batchStatus === 'generating'}
-        onClick={(e) => {
-          e.stopPropagation();
-          onUgcVideoBatchGenerate(id, { kieKey: apiKey, route, soulId }, clips, frameUrls);
-          setExpanded(true);
-        }}>
-        {batchStatus === 'generating' ? `Generating ${genCount}/${pairCount}...` : doneCount > 0 ? 'Regenerate All' : `Generate All (${pairCount})`}
-      </button>
-      <Handle type="source" position={Position.Right} id="video-out" />
+      <span className="ns-port-label ns-port-label--right">VIDEO</span>
+      <Handle type="source" position={Position.Right} id="video-out" className="ns-handle" />
     </div>
   );
 }
@@ -3868,16 +4023,27 @@ function GamiArtNode({ id, data }) {
   const prev = () => setViewIndex(i => Math.max(0, i - 1));
   const next = () => setViewIndex(i => Math.min(slides.length - 1, i + 1));
 
-  return (
-    <div className="cv-node cv-gami cv-gami-art">
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="script-in" />
+  const shellStatus = isGenerating ? 'running'
+    : batchStatus === 'error' ? 'error'
+    : doneCount > 0 ? 'done'
+    : slides.length > 0 ? 'ready' : 'idle';
 
-      <div className="cv-gami-header cv-gami-art-header">
-        <span className="cv-gami-diamond">◆</span>
-        <span className="cv-gami-title">16-GAMI</span>
-        <span className="cv-gami-badge cv-gami-art-badge">{isFreeform ? 'Freeform' : 'Art'}</span>
-        {slides.length > 0 && <span className="cv-gami-slide-count">{isFreeform ? '1 image' : `${slides.length} slides`}</span>}
+  return (
+    <div className={nsShellClass('cv-gami-art', shellStatus)} style={{ '--node-accent': '#e8b830' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="script-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">SCRIPT</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="gami-art" />
+        <div className="ns-id">
+          <span className="ns-title">16-GAMI {isFreeform ? 'Freeform' : 'Art'}</span>
+          <span className="ns-desc">SCRIPT-DRIVEN ORIGAMI ART</span>
+        </div>
+        <div className="ns-cluster">
+          {slides.length > 0 && <span className="ns-metric">{isFreeform ? '1 IMAGE' : `${slides.length} SLIDES`}</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Freeform input when no script wired */}
@@ -3902,16 +4068,16 @@ function GamiArtNode({ id, data }) {
 
       {/* Controls — show when script wired OR freeform has text */}
       {(inputScript || isFreeform) && (
-        <div className="cv-gami-controls">
-          <select className="cv-blotato-select" value={resolution} onClick={(e) => e.stopPropagation()}
+        <div className="ns-actions">
+          <select value={resolution} onClick={(e) => e.stopPropagation()}
             onChange={(e) => { e.stopPropagation(); setResolution(e.target.value); syncNodeData(id, { resolution: e.target.value }); }}>
             <option value="1K">1K</option><option value="2K">2K</option><option value="4K">4K</option>
           </select>
-          <select className="cv-blotato-select" value={aspectRatio} onClick={(e) => e.stopPropagation()}
+          <select value={aspectRatio} onClick={(e) => e.stopPropagation()}
             onChange={(e) => { e.stopPropagation(); setAspectRatio(e.target.value); syncNodeData(id, { aspectRatio: e.target.value }); }}>
             <option value="1:1">1:1</option><option value="9:16">9:16</option><option value="16:9">16:9</option>
           </select>
-          <select className="cv-blotato-select" value={style} onClick={(e) => e.stopPropagation()}
+          <select value={style} onClick={(e) => e.stopPropagation()}
             onChange={(e) => { e.stopPropagation(); setStyle(e.target.value); }}
             title="Scene = emotional origami diorama. Infographic = data-viz layout with typography + callouts.">
             <option value="scene">Scene</option>
@@ -3989,15 +4155,18 @@ function GamiArtNode({ id, data }) {
       )}
 
       {/* Generate */}
-      <button className="cv-btn cv-btn-gami"
-        disabled={slides.length === 0 || !apiKey || isGenerating}
-        onClick={(e) => { e.stopPropagation(); onGamiArtBatchGenerate(id, apiKey, slidePrompts, resolution, aspectRatio); setExpanded(true); }}>
-        {isGenerating ? `Generating ${genCount}/${slides.length}...`
-          : isFreeform ? (doneCount > 0 ? 'Regenerate' : 'Generate Image')
-          : doneCount > 0 ? `Regenerate All (${slides.length})` : `Generate All (${slides.length})`}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={slides.length === 0 || !apiKey || isGenerating}
+          onClick={(e) => { e.stopPropagation(); onGamiArtBatchGenerate(id, apiKey, slidePrompts, resolution, aspectRatio); setExpanded(true); }}>
+          {isGenerating ? `Generating ${genCount}/${slides.length}...`
+            : isFreeform ? (doneCount > 0 ? 'Regenerate' : 'Generate Image')
+            : doneCount > 0 ? `Regenerate All (${slides.length})` : `Generate All (${slides.length})`}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="image-out" />
+      <span className="ns-port-label ns-port-label--right">IMAGES</span>
+      <Handle type="source" position={Position.Right} id="image-out" className="ns-handle" />
     </div>
   );
 }
@@ -4274,16 +4443,29 @@ function CarouselNode({ id }) {
     onCarouselRender(id, config, inputs.images, { animate: animate && format === 'terminal' });
   };
 
-  return (
-    <div className={`cv-node cv-carousel cv-carousel-${renderStatus}`}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="art-in" style={{ top: '30%' }} />
-      <Handle type="target" position={Position.Left} id="script-in" style={{ top: '70%' }} />
+  const shellStatus = renderStatus === 'rendering' || animateStatus === 'animating' ? 'running'
+    : renderStatus === 'error' ? 'error'
+    : renderStatus === 'done' || renderedSlides.length > 0 ? 'done'
+    : renderCount > 0 ? 'ready' : 'idle';
 
-      <div className="cv-carousel-header">
-        <span className="cv-carousel-icon">▤</span>
-        <span className="cv-carousel-title">Carousel</span>
-        <span className="cv-carousel-badge">{CAROUSEL_TEMPLATES.find(t => t.id === templateId)?.label || 'Skyframe'}</span>
+  return (
+    <div className={nsShellClass('cv-carousel', shellStatus)} style={{ '--node-accent': '#00ffff' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="art-in" className="ns-handle" style={{ top: '30%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>ART</span>
+      <Handle type="target" position={Position.Left} id="script-in" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>SCRIPT</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="carousel" />
+        <div className="ns-id">
+          <span className="ns-title">Carousel</span>
+          <span className="ns-desc">SKYFRAME BRANDED SLIDES</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{(CAROUSEL_TEMPLATES.find(t => t.id === templateId)?.label || 'Skyframe').toUpperCase()}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Input status */}
@@ -4299,35 +4481,35 @@ function CarouselNode({ id }) {
       </div>
 
       {/* Template + format + position + theme toggles */}
-      <div className="cv-carousel-controls">
-        <select className="cv-blotato-select cv-carousel-template-select" value={templateId} onClick={(e) => e.stopPropagation()}
+      <div className="ns-actions">
+        <select className="cv-carousel-template-select" value={templateId} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); setTemplateId(e.target.value); }}>
           {CAROUSEL_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select>
-        <select className="cv-blotato-select" value={format} onClick={(e) => e.stopPropagation()}
+        <select value={format} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); setFormat(e.target.value); }}>
           {CAROUSEL_FORMATS.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
         </select>
-        <select className="cv-blotato-select" value={textPos} onClick={(e) => e.stopPropagation()}
+        <select value={textPos} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); setTextPos(e.target.value); }}>
           <option value="bottom">Text Bottom</option>
           <option value="top">Text Top</option>
         </select>
-        <select className="cv-blotato-select" value={artAspect} onClick={(e) => e.stopPropagation()}
+        <select value={artAspect} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); setArtAspect(e.target.value); }} title="Art zone aspect ratio">
           {CAROUSEL_ASPECTS.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
         </select>
-        <select className="cv-blotato-select" value={theme} onClick={(e) => e.stopPropagation()}
+        <select value={theme} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); setTheme(e.target.value); }}>
           <option value="dark">Flat Black</option>
           <option value="light">Flat White</option>
         </select>
         {format === 'terminal' && (
           <label
-            className="cv-blotato-select"
+            className="ns-btn"
             onClick={(e) => e.stopPropagation()}
             title="Render typing-animation mp4 per terminal slide via Remotion (~3-5 min/slide)"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', userSelect: 'none' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', userSelect: 'none', flex: '0 0 auto' }}
           >
             <input
               type="checkbox"
@@ -4482,36 +4664,32 @@ function CarouselNode({ id }) {
         </div>
       )}
 
-      {/* Run Lane — executeGraph engine runs the whole upstream lane */}
-      <button
-        onClick={() => onRunLane(id)}
-        disabled={laneRun.status === 'running'}
-        style={{
-          width: '100%', padding: '6px 10px', marginBottom: 6, border: 'none', borderRadius: 6,
-          cursor: laneRun.status === 'running' ? 'wait' : 'pointer', fontWeight: 700, fontSize: 11,
-          background: 'linear-gradient(135deg, #C9A227, #8a6d1a)', color: '#fff',
-        }}
-      >
-        {laneRun.status === 'running' && laneRun.targetId === id ? '⏳ Running lane…' : '▶ Run Lane'}
-      </button>
+      {/* Run Lane + Render — executeGraph engine runs the whole upstream lane */}
+      <div className="ns-actions">
+        <button className="ns-btn"
+          onClick={() => onRunLane(id)}
+          disabled={laneRun.status === 'running'}
+        >
+          {laneRun.status === 'running' && laneRun.targetId === id ? '⏳ Running lane…' : '▶ Run Lane'}
+        </button>
+        <button className="ns-btn ns-btn-primary"
+          disabled={renderCount === 0 || renderStatus === 'rendering' || animateStatus === 'animating' || gateBlocking}
+          onClick={(e) => { e.stopPropagation(); handleRender(); }}>
+          {renderStatus === 'rendering'
+            ? 'Rendering...'
+            : animateStatus === 'animating'
+              ? `Animating ${animDoneCount}/${terminalAnimations.length}...`
+              : renderedSlides.length > 0
+                ? `Re-render (${renderCount})${animate && format === 'terminal' ? ' + Animate' : ''}`
+                : `Render Carousel (${renderCount})${animate && format === 'terminal' ? ' + Animate' : ''}`}
+        </button>
+      </div>
       {laneRun.status === 'error' && laneRun.targetId === id && (
-        <div style={{ fontSize: 10, color: '#ff6b6b', marginBottom: 6 }}>{laneRun.error}</div>
+        <div className="cv-niche-error">{laneRun.error}</div>
       )}
 
-      {/* Render button */}
-      <button className="cv-btn cv-btn-carousel"
-        disabled={renderCount === 0 || renderStatus === 'rendering' || animateStatus === 'animating' || gateBlocking}
-        onClick={(e) => { e.stopPropagation(); handleRender(); }}>
-        {renderStatus === 'rendering'
-          ? 'Rendering...'
-          : animateStatus === 'animating'
-            ? `Animating ${animDoneCount}/${terminalAnimations.length}...`
-            : renderedSlides.length > 0
-              ? `Re-render (${renderCount})${animate && format === 'terminal' ? ' + Animate' : ''}`
-              : `Render Carousel (${renderCount})${animate && format === 'terminal' ? ' + Animate' : ''}`}
-      </button>
-
-      <Handle type="source" position={Position.Right} id="carousel-out" />
+      <span className="ns-port-label ns-port-label--right">SLIDES</span>
+      <Handle type="source" position={Position.Right} id="carousel-out" className="ns-handle" />
     </div>
   );
 }
@@ -4586,16 +4764,27 @@ function VideoPromptNode({ id }) {
     setTimeout(() => setCopied(false), 1500);
   };
 
-  return (
-    <div className={`cv-node cv-vidprompt cv-vidprompt-${batchStatus}`}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="art-in" style={{ top: '30%' }} />
-      <Handle type="target" position={Position.Left} id="script-in" style={{ top: '70%' }} />
+  const shellStatus = { generating: 'running', done: 'done', error: 'error' }[batchStatus]
+    || (allImages.length > 0 ? 'ready' : 'idle');
 
-      <div className="cv-vidprompt-header">
-        <span className="cv-vidprompt-icon">▶</span>
-        <span className="cv-vidprompt-title">Video Prompt</span>
-        {allImages.length > 0 && <span className="cv-gami-slide-count">{allImages.length} images</span>}
+  return (
+    <div className={nsShellClass('cv-vidprompt', shellStatus)} style={{ '--node-accent': '#ff6b35' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="art-in" className="ns-handle" style={{ top: '30%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>ART</span>
+      <Handle type="target" position={Position.Left} id="script-in" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>SCRIPT</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="vid-prompt" />
+        <div className="ns-id">
+          <span className="ns-title">Video Prompt</span>
+          <span className="ns-desc">IMG2VID MOTION PROMPTS</span>
+        </div>
+        <div className="ns-cluster">
+          {allImages.length > 0 && <span className="ns-metric">{allImages.length} IMGS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Input status */}
@@ -4663,14 +4852,17 @@ function VideoPromptNode({ id }) {
       {result.error && <div className="cv-niche-error">{result.error}</div>}
 
       {/* Generate All */}
-      <button className="cv-btn cv-btn-vidprompt"
-        disabled={allImages.length === 0 || !hasApiKey || batchStatus === 'generating'}
-        onClick={(e) => { e.stopPropagation(); onVideoPromptBatchGenerate(id, allImages, scriptSlides, style); setExpanded(true); }}>
-        {batchStatus === 'generating' ? `Generating ${genCount}/${allImages.length}...` : doneCount > 0 ? `Regenerate All (${allImages.length})` : `Generate All (${allImages.length})`}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={allImages.length === 0 || !hasApiKey || batchStatus === 'generating'}
+          onClick={(e) => { e.stopPropagation(); onVideoPromptBatchGenerate(id, allImages, scriptSlides, style); setExpanded(true); }}>
+          {batchStatus === 'generating' ? `Generating ${genCount}/${allImages.length}...` : doneCount > 0 ? `Regenerate All (${allImages.length})` : `Generate All (${allImages.length})`}
+        </button>
+      </div>
       {!hasApiKey && <div className="cv-niche-hint">Set Anthropic API key in the API panel</div>}
 
-      <Handle type="source" position={Position.Right} id="vidprompt-out" />
+      <span className="ns-port-label ns-port-label--right">PROMPTS</span>
+      <Handle type="source" position={Position.Right} id="vidprompt-out" className="ns-handle" />
     </div>
   );
 }
@@ -4736,16 +4928,28 @@ function KieImg2VidNode({ id }) {
 
   const copyUrl = async () => { if (currentUrl) { await navigator.clipboard.writeText(currentUrl).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); } };
 
-  return (
-    <div className="cv-node cv-kie cv-kie-img2vid">
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="vidprompt-in" />
+  const shellStatus = batchStatus === 'generating' ? 'running'
+    : doneCount > 0 ? 'done'
+    : (inputPairs.length > 0 && apiKey) ? 'ready' : 'idle';
 
-      <div className="cv-kie-header">
-        <div className="cv-kie-dot" />
-        <span>KIE.AI</span>
-        <span className="cv-kie-model">img2vid</span>
-        {inputPairs.length > 0 && <span className="cv-gami-slide-count">{inputPairs.length} clips</span>}
+  return (
+    <div className={nsShellClass('cv-kie-img2vid', shellStatus)} style={{ '--node-accent': '#e85d75' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <span className="ns-port-label ns-port-label--left">PROMPTS</span>
+      <Handle type="target" position={Position.Left} id="vidprompt-in" className="ns-handle" />
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="kie-img2vid" />
+        <div className="ns-id">
+          <span className="ns-title">KIE Img2Vid</span>
+          <span className="ns-desc">IMAGE-TO-VIDEO GENERATION</span>
+        </div>
+        <div className="ns-cluster">
+          {videos.length > 0
+            ? <span className="ns-metric">{doneCount}/{videos.length} DONE</span>
+            : inputPairs.length > 0 && <span className="ns-metric">{inputPairs.length} CLIPS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Input status */}
@@ -4823,12 +5027,15 @@ function KieImg2VidNode({ id }) {
       )}
 
       {/* Generate */}
-      <button className="cv-btn cv-btn-kie"
-        disabled={inputPairs.length === 0 || !apiKey || batchStatus === 'generating'}
-        onClick={(e) => { e.stopPropagation(); onKieImg2VidBatchGenerate(id, apiKey, activeModel, inputPairs, duration); setExpanded(true); }}>
-        {batchStatus === 'generating' ? `Generating ${genCount}/${inputPairs.length}...` : doneCount > 0 ? `Regenerate All (${inputPairs.length})` : `Generate All (${inputPairs.length})`}
-      </button>
-      <Handle type="source" position={Position.Right} id="video-out" />
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={inputPairs.length === 0 || !apiKey || batchStatus === 'generating'}
+          onClick={(e) => { e.stopPropagation(); onKieImg2VidBatchGenerate(id, apiKey, activeModel, inputPairs, duration); setExpanded(true); }}>
+          {batchStatus === 'generating' ? `Generating ${genCount}/${inputPairs.length}...` : doneCount > 0 ? `Regenerate All (${inputPairs.length})` : `Generate All (${inputPairs.length})`}
+        </button>
+      </div>
+      <span className="ns-port-label ns-port-label--right">VIDEO</span>
+      <Handle type="source" position={Position.Right} id="video-out" className="ns-handle" />
     </div>
   );
 }
@@ -4889,29 +5096,37 @@ function TitleCardNode({ id }) {
   const prev = () => setViewIndex(i => Math.max(0, i - 1));
   const next = () => setViewIndex(i => Math.min(slides.length - 1, i + 1));
 
-  const statusColor = isGenerating ? '#e85d75' : doneCount > 0 ? '#00FFFF' : inputScript ? '#7ed957' : '#555566';
-  const statusLabel = isGenerating ? 'Generating...' : doneCount > 0 ? `${doneCount}/${slides.length} done` : inputScript ? `${slides.length} cards ready` : 'Waiting for script';
+  const shellStatus = isGenerating ? 'running'
+    : doneCount > 0 ? 'done'
+    : inputScript ? 'ready' : 'idle';
 
   return (
-    <div className="cv-node cv-title-card" style={{ '--status-color': statusColor, '--node-accent': '#7ed957' }}>
+    <div className={nsShellClass('cv-title-card', shellStatus)} style={{ '--node-accent': '#7ed957' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="script-in" />
+      <Handle type="target" position={Position.Left} id="script-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">SCRIPT</span>
 
-      <div className="cv-title-card-header">
-        <div className="cv-title-card-dot" />
-        <span className="cv-title-card-title">Title Card</span>
-        <span className="cv-title-card-badge">1st Frame</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="title-card" />
+        <div className="ns-id">
+          <span className="ns-title">Title Card</span>
+          <span className="ns-desc">TEXT-ON-PAPER 1ST FRAMES</span>
+        </div>
+        <div className="ns-cluster">
+          {slides.length > 0 && <span className="ns-metric">{slides.length} CARDS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {!inputScript && <div className="cv-gami-empty">Wire a script source to the left handle</div>}
 
       {inputScript && (
-        <div className="cv-gami-controls">
-          <select className="cv-blotato-select" value={resolution} onClick={(e) => e.stopPropagation()}
+        <div className="ns-actions">
+          <select value={resolution} onClick={(e) => e.stopPropagation()}
             onChange={(e) => { e.stopPropagation(); setResolution(e.target.value); }}>
             <option value="1K">1K</option><option value="2K">2K</option><option value="4K">4K</option>
           </select>
-          <select className="cv-blotato-select" value={aspectRatio} onClick={(e) => e.stopPropagation()}
+          <select value={aspectRatio} onClick={(e) => e.stopPropagation()}
             onChange={(e) => { e.stopPropagation(); setAspectRatio(e.target.value); }}>
             <option value="9:16">9:16</option><option value="1:1">1:1</option><option value="16:9">16:9</option>
           </select>
@@ -4975,13 +5190,16 @@ function TitleCardNode({ id }) {
         </div>
       )}
 
-      <button className="cv-btn cv-btn-title-card"
-        disabled={slides.length === 0 || !apiKey || isGenerating}
-        onClick={(e) => { e.stopPropagation(); onTitleCardBatchGenerate(id, apiKey, slidePrompts, resolution, aspectRatio); setExpanded(true); }}>
-        {isGenerating ? 'Generating...' : doneCount > 0 ? 'Regenerate' : 'Generate Cards'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={slides.length === 0 || !apiKey || isGenerating}
+          onClick={(e) => { e.stopPropagation(); onTitleCardBatchGenerate(id, apiKey, slidePrompts, resolution, aspectRatio); setExpanded(true); }}>
+          {isGenerating ? 'Generating...' : doneCount > 0 ? 'Regenerate' : 'Generate Cards'}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="title-out" />
+      <span className="ns-port-label ns-port-label--right">CARDS</span>
+      <Handle type="source" position={Position.Right} id="title-out" className="ns-handle" />
     </div>
   );
 }
@@ -5071,16 +5289,28 @@ function FrameSandwichNode({ id, data }) {
     return SANDWICH_MOTIONS.find(m => m.id === motionId)?.prompt || SANDWICH_MOTIONS[0].prompt;
   };
 
-  return (
-    <div className="cv-node cv-frame-sandwich" style={{ '--status-color': batchStatus === 'generating' ? '#e85d75' : doneCount > 0 ? '#00FFFF' : pairCount > 0 ? '#00bfa5' : '#555', '--node-accent': '#00bfa5' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="first-in" style={{ top: '30%' }} />
-      <Handle type="target" position={Position.Left} id="last-in" style={{ top: '70%' }} />
+  const shellStatus = batchStatus === 'generating' ? 'running'
+    : doneCount > 0 ? 'done'
+    : pairCount > 0 ? 'ready' : 'idle';
 
-      <div className="cv-sandwich-header">
-        <div className="cv-sandwich-dot" />
-        <span className="cv-sandwich-title">Frame Sandwich</span>
-        <span className="cv-sandwich-badge">Kling 3.0</span>
+  return (
+    <div className={nsShellClass('cv-frame-sandwich', shellStatus)} style={{ '--node-accent': '#00bfa5' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="first-in" className="ns-handle" style={{ top: '30%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>1ST</span>
+      <Handle type="target" position={Position.Left} id="last-in" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>LAST</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="frame-sandwich" />
+        <div className="ns-id">
+          <span className="ns-title">Frame Sandwich</span>
+          <span className="ns-desc">1ST+LAST → KLING 3.0</span>
+        </div>
+        <div className="ns-cluster">
+          {pairCount > 0 && <span className="ns-metric">{pairCount} PAIRS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Input status */}
@@ -5110,16 +5340,16 @@ function FrameSandwichNode({ id, data }) {
       </div>
 
       {/* Controls */}
-      <div className="cv-kie-controls">
-        <select className="cv-blotato-select" value={duration} onClick={(e) => e.stopPropagation()}
+      <div className="ns-actions">
+        <select value={duration} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); setDuration(e.target.value); syncNodeData(id, { duration: e.target.value }); }}>
           <option value="3">3s</option><option value="5">5s</option><option value="10">10s</option>
         </select>
-        <select className="cv-blotato-select" value={aspectRatio} onClick={(e) => e.stopPropagation()}
+        <select value={aspectRatio} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); setAspectRatio(e.target.value); syncNodeData(id, { aspectRatio: e.target.value }); }}>
           <option value="9:16">9:16</option><option value="16:9">16:9</option><option value="1:1">1:1</option>
         </select>
-        <select className="cv-blotato-select" value={mode} onClick={(e) => e.stopPropagation()}
+        <select value={mode} onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); setMode(e.target.value); syncNodeData(id, { videoMode: e.target.value }); }}>
           <option value="pro">Pro</option><option value="std">Standard</option>
         </select>
@@ -5175,29 +5405,26 @@ function FrameSandwichNode({ id, data }) {
         </div>
       )}
 
-      {/* Run Lane — executeGraph engine runs the whole upstream lane */}
-      <button
-        onClick={() => onRunLane(id)}
-        disabled={laneRun.status === 'running'}
-        style={{
-          width: '100%', padding: '6px 10px', marginBottom: 6, border: 'none', borderRadius: 6,
-          cursor: laneRun.status === 'running' ? 'wait' : 'pointer', fontWeight: 700, fontSize: 11,
-          background: 'linear-gradient(135deg, #C9A227, #8a6d1a)', color: '#fff',
-        }}
-      >
-        {laneRun.status === 'running' && laneRun.targetId === id ? '⏳ Running lane…' : '▶ Run Lane'}
-      </button>
+      {/* Run Lane + Generate — executeGraph engine runs the whole upstream lane */}
+      <div className="ns-actions">
+        <button className="ns-btn"
+          onClick={() => onRunLane(id)}
+          disabled={laneRun.status === 'running'}
+        >
+          {laneRun.status === 'running' && laneRun.targetId === id ? '⏳ Running lane…' : '▶ Run Lane'}
+        </button>
+        <button className="ns-btn ns-btn-primary"
+          disabled={pairCount === 0 || !apiKey || batchStatus === 'generating'}
+          onClick={(e) => { e.stopPropagation(); onFrameSandwichGenerate(id, apiKey, pairs, getMotionPrompt(), duration, aspectRatio, mode); setExpanded(true); }}>
+          {batchStatus === 'generating' ? 'Generating...' : doneCount > 0 ? 'Regenerate' : 'Sandwich All'}
+        </button>
+      </div>
       {laneRun.status === 'error' && laneRun.targetId === id && (
-        <div style={{ fontSize: 10, color: '#ff6b6b', marginBottom: 6 }}>{laneRun.error}</div>
+        <div className="cv-niche-error">{laneRun.error}</div>
       )}
 
-      {/* Generate */}
-      <button className="cv-btn cv-btn-sandwich"
-        disabled={pairCount === 0 || !apiKey || batchStatus === 'generating'}
-        onClick={(e) => { e.stopPropagation(); onFrameSandwichGenerate(id, apiKey, pairs, getMotionPrompt(), duration, aspectRatio, mode); setExpanded(true); }}>
-        {batchStatus === 'generating' ? 'Generating...' : doneCount > 0 ? 'Regenerate' : 'Sandwich All'}
-      </button>
-      <Handle type="source" position={Position.Right} id="video-out" />
+      <span className="ns-port-label ns-port-label--right">VIDEO</span>
+      <Handle type="source" position={Position.Right} id="video-out" className="ns-handle" />
     </div>
   );
 }
@@ -5297,16 +5524,29 @@ function RemotionCompNode({ id }) {
     }
   };
 
-  return (
-    <div className={`cv-node cv-remotion cv-remotion-${batchStatus}`} style={{ '--status-color': batchStatus === 'rendering' ? '#e85d75' : doneCount > 0 ? '#00FFFF' : pairCount > 0 ? '#4ecdc4' : '#555', '--node-accent': '#4ecdc4' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="slides-in" style={{ top: '30%' }} />
-      <Handle type="target" position={Position.Left} id="videos-in" style={{ top: '70%' }} />
+  const shellStatus = batchStatus === 'rendering' ? 'running'
+    : batchStatus === 'error' ? 'error'
+    : doneCount > 0 ? 'done'
+    : pairCount > 0 ? 'ready' : 'idle';
 
-      <div className="cv-remotion-header">
-        <div className="cv-remotion-dot" />
-        <span className="cv-remotion-title">Remotion</span>
-        <span className="cv-remotion-badge">Compositor</span>
+  return (
+    <div className={nsShellClass('cv-remotion', shellStatus)} style={{ '--node-accent': '#4ecdc4' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="slides-in" className="ns-handle" style={{ top: '30%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>SLIDES</span>
+      <Handle type="target" position={Position.Left} id="videos-in" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>VIDEOS</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="remotion-comp" />
+        <div className="ns-id">
+          <span className="ns-title">Remotion</span>
+          <span className="ns-desc">VIDEO-IN-SLIDE COMPOSITOR</span>
+        </div>
+        <div className="ns-cluster">
+          {pairCount > 0 && <span className="ns-metric">{pairCount} PAIRS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Input status */}
@@ -5387,12 +5627,15 @@ function RemotionCompNode({ id }) {
       )}
 
       {/* Generate */}
-      <button className="cv-btn cv-btn-remotion"
-        disabled={pairCount === 0 || batchStatus === 'rendering'}
-        onClick={(e) => { e.stopPropagation(); onRemotionComposite(id, pairs); setExpanded(true); }}>
-        {batchStatus === 'rendering' ? 'Rendering...' : doneCount > 0 ? 'Re-render' : 'Composite All'}
-      </button>
-      <Handle type="source" position={Position.Right} id="composite-out" />
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={pairCount === 0 || batchStatus === 'rendering'}
+          onClick={(e) => { e.stopPropagation(); onRemotionComposite(id, pairs); setExpanded(true); }}>
+          {batchStatus === 'rendering' ? 'Rendering...' : doneCount > 0 ? 'Re-render' : 'Composite All'}
+        </button>
+      </div>
+      <span className="ns-port-label ns-port-label--right">COMPOSITE</span>
+      <Handle type="source" position={Position.Right} id="composite-out" className="ns-handle" />
     </div>
   );
 }
@@ -5474,15 +5717,26 @@ function FFmpegGradeNode({ id }) {
     }
   };
 
-  return (
-    <div className="cv-node cv-ffmpeg-grade" style={{ '--status-color': batchStatus === 'grading' ? '#e85d75' : doneCount > 0 ? '#00FFFF' : videoUrls.length > 0 ? '#f4a261' : '#555', '--node-accent': '#f4a261' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="video-in" />
+  const shellStatus = batchStatus === 'grading' ? 'running'
+    : doneCount > 0 ? 'done'
+    : videoUrls.length > 0 ? 'ready' : 'idle';
 
-      <div className="cv-ffmpeg-header">
-        <div className="cv-ffmpeg-dot" />
-        <span className="cv-ffmpeg-title">Color Grade</span>
-        <span className="cv-ffmpeg-badge">FFmpeg</span>
+  return (
+    <div className={nsShellClass('cv-ffmpeg-grade', shellStatus)} style={{ '--node-accent': '#f4a261' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="video-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">VIDEO</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="ffmpeg-grade" />
+        <div className="ns-id">
+          <span className="ns-title">Color Grade</span>
+          <span className="ns-desc">FFMPEG COLOR GRADING</span>
+        </div>
+        <div className="ns-cluster">
+          {videoUrls.length > 0 && <span className="ns-metric">{videoUrls.length} CLIPS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Input status */}
@@ -5578,13 +5832,16 @@ function FFmpegGradeNode({ id }) {
       )}
 
       {/* Grade button */}
-      <button className="cv-btn cv-btn-ffmpeg"
-        disabled={videoUrls.length === 0 || batchStatus === 'grading'}
-        onClick={(e) => { e.stopPropagation(); onFfmpegGrade(id, videoUrls, settings); setExpanded(true); }}>
-        {batchStatus === 'grading' ? 'Grading...' : doneCount > 0 ? `Re-grade (${videoUrls.length})` : `Grade All (${videoUrls.length})`}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={videoUrls.length === 0 || batchStatus === 'grading'}
+          onClick={(e) => { e.stopPropagation(); onFfmpegGrade(id, videoUrls, settings); setExpanded(true); }}>
+          {batchStatus === 'grading' ? 'Grading...' : doneCount > 0 ? `Re-grade (${videoUrls.length})` : `Grade All (${videoUrls.length})`}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="graded-out" />
+      <span className="ns-port-label ns-port-label--right">GRADED</span>
+      <Handle type="source" position={Position.Right} id="graded-out" className="ns-handle" />
     </div>
   );
 }
@@ -5645,16 +5902,28 @@ function ChromaCompositeNode({ id }) {
     }
   };
 
-  return (
-    <div className="cv-node cv-ffmpeg-grade" style={{ '--status-color': status === 'rendering' ? '#e85d75' : resultUrl ? '#00FFFF' : characterUrl ? '#ff69b4' : '#555', '--node-accent': '#ff69b4' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="char-in" style={{ top: '38%' }} />
-      <Handle type="target" position={Position.Left} id="bg-in" style={{ top: '72%' }} />
+  const shellStatus = status === 'rendering' ? 'running'
+    : status === 'error' ? 'error'
+    : resultUrl ? 'done'
+    : characterUrl ? 'ready' : 'idle';
 
-      <div className="cv-ffmpeg-header">
-        <div className="cv-ffmpeg-dot" />
-        <span className="cv-ffmpeg-title">Chroma Composite</span>
-        <span className="cv-ffmpeg-badge">FFmpeg</span>
+  return (
+    <div className={nsShellClass('cv-chroma-composite', shellStatus)} style={{ '--node-accent': '#ff69b4' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="char-in" className="ns-handle" style={{ top: '38%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '38%' }}>CHAR</span>
+      <Handle type="target" position={Position.Left} id="bg-in" className="ns-handle" style={{ top: '72%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '72%' }}>BG</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="chroma-composite" />
+        <div className="ns-id">
+          <span className="ns-title">Chroma Composite</span>
+          <span className="ns-desc">CHROMAKEY CHARACTER OVERLAY</span>
+        </div>
+        <div className="ns-cluster">
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-carousel-inputs">
@@ -5754,17 +6023,20 @@ function ChromaCompositeNode({ id }) {
         <div className="cv-gami-viewer-error" style={{ fontSize: 11, padding: 6 }}>{errorMsg}</div>
       )}
 
-      <button className="cv-btn cv-btn-ffmpeg"
-        disabled={!characterUrl || status === 'rendering'}
-        onClick={(e) => {
-          e.stopPropagation();
-          const keyHex = keyColor.startsWith('#') ? '0x' + keyColor.slice(1) : keyColor;
-          onChromaComposite(id, { characterUrl, backgroundUrl, keyColor: keyHex, similarity, blend, posX, posY, scale });
-        }}>
-        {status === 'rendering' ? 'Rendering...' : backgroundUrl ? (resultUrl ? 'Re-composite' : 'Composite') : (resultUrl ? 'Re-extract' : 'Extract')}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!characterUrl || status === 'rendering'}
+          onClick={(e) => {
+            e.stopPropagation();
+            const keyHex = keyColor.startsWith('#') ? '0x' + keyColor.slice(1) : keyColor;
+            onChromaComposite(id, { characterUrl, backgroundUrl, keyColor: keyHex, similarity, blend, posX, posY, scale });
+          }}>
+          {status === 'rendering' ? 'Rendering...' : backgroundUrl ? (resultUrl ? 'Re-composite' : 'Composite') : (resultUrl ? 'Re-extract' : 'Extract')}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="composite-out" />
+      <span className="ns-port-label ns-port-label--right">COMPOSITE</span>
+      <Handle type="source" position={Position.Right} id="composite-out" className="ns-handle" />
     </div>
   );
 }
@@ -5826,16 +6098,28 @@ function ChromaMotionNode({ id }) {
     setTimeout(() => setUrlCopied(false), 1500);
   };
 
-  return (
-    <div className="cv-node cv-chroma-motion" style={{ '--status-color': status === 'rendering' ? '#e85d75' : resultUrl ? '#00FFFF' : canRender ? '#ff69b4' : '#555' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="char-in" style={{ top: '38%' }} />
-      <Handle type="target" position={Position.Left} id="bg-in" style={{ top: '72%' }} />
+  const shellStatus = status === 'rendering' ? 'running'
+    : status === 'error' ? 'error'
+    : resultUrl ? 'done'
+    : canRender ? 'ready' : 'idle';
 
-      <div className="cv-chroma-motion-header">
-        <div className="cv-chroma-motion-dot" />
-        <span className="cv-chroma-motion-title">Chroma Motion</span>
-        <span className="cv-chroma-motion-badge">Remotion · Tier 2</span>
+  return (
+    <div className={nsShellClass('cv-chroma-motion', shellStatus)} style={{ '--node-accent': '#ff1493' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="char-in" className="ns-handle" style={{ top: '38%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '38%' }}>CHAR</span>
+      <Handle type="target" position={Position.Left} id="bg-in" className="ns-handle" style={{ top: '72%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '72%' }}>BG</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="chroma-motion" />
+        <div className="ns-id">
+          <span className="ns-title">Chroma Motion</span>
+          <span className="ns-desc">REMOTION TIER-2 OVERLAY</span>
+        </div>
+        <div className="ns-cluster">
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-carousel-inputs">
@@ -5944,22 +6228,25 @@ function ChromaMotionNode({ id }) {
         </div>
       )}
 
-      <button className="cv-btn cv-btn-chroma-motion"
-        disabled={!canRender}
-        onClick={(e) => {
-          e.stopPropagation();
-          onChromaMotion(id, {
-            characterUrl,
-            backgroundUrl,
-            durationSec,
-            motion: { entry, exit, entryDurationS: 0.8, exitDurationS: 0.8, holdScale, holdX: 0, holdY: 0 },
-            shadow: { enabled: shadowOn, blur: shadowBlur, offsetY: 20, opacity: shadowOpacity },
-          });
-        }}>
-        {status === 'rendering' ? 'Rendering...' : resultUrl ? 'Re-render' : 'Render Motion'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!canRender}
+          onClick={(e) => {
+            e.stopPropagation();
+            onChromaMotion(id, {
+              characterUrl,
+              backgroundUrl,
+              durationSec,
+              motion: { entry, exit, entryDurationS: 0.8, exitDurationS: 0.8, holdScale, holdX: 0, holdY: 0 },
+              shadow: { enabled: shadowOn, blur: shadowBlur, offsetY: 20, opacity: shadowOpacity },
+            });
+          }}>
+          {status === 'rendering' ? 'Rendering...' : resultUrl ? 'Re-render' : 'Render Motion'}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="motion-out" />
+      <span className="ns-port-label ns-port-label--right">MOTION</span>
+      <Handle type="source" position={Position.Right} id="motion-out" className="ns-handle" />
     </div>
   );
 }
@@ -6019,21 +6306,26 @@ function ChromaStylizeNode({ id }) {
     }
   };
 
-  const dotColor = status === 'rendering' ? '#fb923c'
-    : status === 'error' ? '#e85d75'
-    : resultUrl ? '#00FFFF'
-    : effectiveUrl ? '#ff6b35'
-    : '#555';
+  const shellStatus = status === 'rendering' ? 'running'
+    : status === 'error' ? 'error'
+    : resultUrl ? 'done'
+    : effectiveUrl ? 'ready' : 'idle';
 
   return (
-    <div className="cv-node cv-ffmpeg-grade" style={{ '--status-color': dotColor, '--node-accent': '#ff6b35' }}>
+    <div className={nsShellClass('cv-chroma-stylize', shellStatus)} style={{ '--node-accent': '#ff6b35' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="video-in" />
+      <Handle type="target" position={Position.Left} id="video-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">VIDEO</span>
 
-      <div className="cv-ffmpeg-header">
-        <div className="cv-ffmpeg-dot" />
-        <span className="cv-ffmpeg-title">Chroma Stylize</span>
-        <span className="cv-ffmpeg-badge">FFmpeg · α-webm</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="chroma-stylize" />
+        <div className="ns-id">
+          <span className="ns-title">Chroma Stylize</span>
+          <span className="ns-desc">KEYED FX → ALPHA WEBM</span>
+        </div>
+        <div className="ns-cluster">
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-carousel-inputs">
@@ -6163,24 +6455,27 @@ function ChromaStylizeNode({ id }) {
         <div className="cv-gami-viewer-error" style={{ fontSize: 11, padding: 6 }}>{errorMsg}</div>
       )}
 
-      <button className="cv-btn cv-btn-ffmpeg"
-        disabled={!effectiveUrl || status === 'rendering'}
-        onClick={(e) => {
-          e.stopPropagation();
-          onChromaStylize(id, {
-            videoUrl: effectiveUrl,
-            preset,
-            intensity,
-            keyColor,
-            similarity,
-            blend,
-            scale,
-          });
-        }}>
-        {status === 'rendering' ? 'Stylizing...' : resultUrl ? 'Re-stylize' : 'Stylize'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!effectiveUrl || status === 'rendering'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onChromaStylize(id, {
+              videoUrl: effectiveUrl,
+              preset,
+              intensity,
+              keyColor,
+              similarity,
+              blend,
+              scale,
+            });
+          }}>
+          {status === 'rendering' ? 'Stylizing...' : resultUrl ? 'Re-stylize' : 'Stylize'}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="stylized-out" />
+      <span className="ns-port-label ns-port-label--right">STYLIZED</span>
+      <Handle type="source" position={Position.Right} id="stylized-out" className="ns-handle" />
     </div>
   );
 }
@@ -6284,16 +6579,29 @@ function HyperframesNode({ id }) {
     }
   };
 
-  return (
-    <div className="cv-node cv-hyperframes" style={{ '--status-color': status === 'rendering' ? '#e85d75' : resultUrl ? '#00FFFF' : canRender ? '#00bcd4' : '#555' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="video-in" style={{ top: '35%' }} />
-      <Handle type="target" position={Position.Left} id="text-in" style={{ top: '70%' }} />
+  const shellStatus = status === 'rendering' ? 'running'
+    : status === 'error' ? 'error'
+    : resultUrl ? 'done'
+    : canRender ? 'ready' : 'idle';
 
-      <div className="cv-hyperframes-header">
-        <div className="cv-hyperframes-dot" />
-        <span className="cv-hyperframes-title">Hyperframes</span>
-        <span className="cv-hyperframes-badge">{currentEffect.label}</span>
+  return (
+    <div className={nsShellClass('cv-hyperframes', shellStatus)} style={{ '--node-accent': '#00bcd4' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <Handle type="target" position={Position.Left} id="video-in" className="ns-handle" style={{ top: '35%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '35%' }}>VIDEO</span>
+      <Handle type="target" position={Position.Left} id="text-in" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>TEXT</span>
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="hyperframes" />
+        <div className="ns-id">
+          <span className="ns-title">Hyperframes</span>
+          <span className="ns-desc">HTML+GSAP OVERLAY BURN</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{currentEffect.label.toUpperCase()}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Effect dropdown — primary selector */}
@@ -6486,13 +6794,16 @@ function HyperframesNode({ id }) {
         </div>
       )}
 
-      <button className="cv-btn cv-btn-hyperframes"
-        disabled={!canRender}
-        onClick={(e) => { e.stopPropagation(); onHyperframesOverlay(id, build()); }}>
-        {status === 'rendering' ? 'Rendering...' : resultUrl ? 'Re-render' : `Render ${currentEffect.label}`}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!canRender}
+          onClick={(e) => { e.stopPropagation(); onHyperframesOverlay(id, build()); }}>
+          {status === 'rendering' ? 'Rendering...' : resultUrl ? 'Re-render' : `Render ${currentEffect.label}`}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="overlay-out" />
+      <span className="ns-port-label ns-port-label--right">OVERLAY</span>
+      <Handle type="source" position={Position.Right} id="overlay-out" className="ns-handle" />
     </div>
   );
 }
@@ -6634,25 +6945,31 @@ function VideoSourceNode({ id }) {
     setPublishStatus('published');
   };
 
-  const dotColor = publishStatus === 'error' ? '#e74c3c'
-    : publishedUrl ? '#00FFFF'
-    : '#555';
+  const shellStatus = publishStatus === 'error' ? 'error'
+    : publishedUrl ? 'done'
+    : 'idle';
 
   return (
-    <div className="cv-node cv-video-source" style={{ '--status-color': dotColor, '--node-accent': '#3b82f6' }}>
+    <div className={nsShellClass('cv-video-source', shellStatus)} style={{ '--node-accent': '#3b82f6' }}>
       <NodeDeleteBtn nodeId={id} />
 
-      <div className="cv-video-source-header">
-        <div className="cv-video-source-dot" />
-        <span className="cv-video-source-title">Video Source</span>
-        <span className="cv-video-source-badge">{mode}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="video-source" />
+        <div className="ns-id">
+          <span className="ns-title">Video Source</span>
+          <span className="ns-desc">LOCAL FILE / URL FEED</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{mode.toUpperCase()}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
-      <div className="cv-video-source-modes">
+      <div className="ns-actions">
         {['path', 'url', 'recent'].map((m) => (
           <button
             key={m}
-            className={`cv-video-source-mode${mode === m ? ' active' : ''}`}
+            className={`ns-btn${mode === m ? ' is-on' : ''}`}
             onClick={(e) => { e.stopPropagation(); setMode(m); }}
           >
             {m === 'path' ? 'Local path' : m === 'url' ? 'URL' : 'Recent renders'}
@@ -6661,7 +6978,7 @@ function VideoSourceNode({ id }) {
       </div>
 
       {mode === 'path' && (
-        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginRight: 12 }}>
           <input
             type="text"
             className="cv-video-source-input"
@@ -6672,7 +6989,7 @@ function VideoSourceNode({ id }) {
             style={{ flex: 1, minWidth: 0 }}
           />
           <button
-            className="nodrag"
+            className="ns-btn nodrag"
             onClick={(e) => { e.stopPropagation(); openFilePicker({
               key: 'video-source', label: 'a video',
               startDir: '.\\testing-vids',
@@ -6680,7 +6997,7 @@ function VideoSourceNode({ id }) {
             }, (p) => setPathValue(p)); }}
             onMouseDown={(e) => e.stopPropagation()}
             title="Browse for video"
-            style={{ padding: '6px 9px', fontSize: 13, background: 'var(--bg-card, #1a1a24)', border: '1px solid var(--border, #2a2a35)', borderRadius: 4, cursor: 'pointer' }}
+            style={{ flex: '0 0 auto' }}
           >📁</button>
         </div>
       )}
@@ -6727,21 +7044,25 @@ function VideoSourceNode({ id }) {
               ))}
             </select>
           )}
-          <button
-            className="cv-video-source-rescan"
-            onClick={(e) => { e.stopPropagation(); setRecentList([]); scanRecent(); }}
-          >
-            ↻ Rescan
-          </button>
+          <div className="ns-actions">
+            <button
+              className="ns-btn"
+              onClick={(e) => { e.stopPropagation(); setRecentList([]); scanRecent(); }}
+            >
+              ↻ Rescan
+            </button>
+          </div>
         </>
       )}
 
-      <button
-        className="cv-btn cv-btn-video-source"
-        onClick={(e) => { e.stopPropagation(); publish(); }}
-      >
-        {publishedUrl ? 'Re-publish' : 'Publish to canvas'}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn ns-btn-primary"
+          onClick={(e) => { e.stopPropagation(); publish(); }}
+        >
+          {publishedUrl ? 'Re-publish' : 'Publish to canvas'}
+        </button>
+      </div>
 
       {publishedUrl && (
         <div className="cv-video-source-published">
@@ -6753,7 +7074,8 @@ function VideoSourceNode({ id }) {
       )}
       {publishError && <div className="cv-video-source-error">{publishError}</div>}
 
-      <Handle type="source" position={Position.Right} id="video-out" />
+      <span className="ns-port-label ns-port-label--right">VIDEO</span>
+      <Handle type="source" position={Position.Right} id="video-out" className="ns-handle" />
     </div>
   );
 }
@@ -6807,22 +7129,29 @@ function BrollNode({ id }) {
     setTimeout(() => setUrlCopied(false), 1500);
   };
 
-  const dotColor = renderStatus === 'rendering' || suggestStatus === 'thinking' ? '#e85d75'
-    : finalUrl ? '#00FFFF'
-    : plan?.cuts?.length ? '#ff9500'
-    : canSuggest ? '#ff9500'
-    : '#555';
+  const shellStatus = renderStatus === 'rendering' || suggestStatus === 'thinking' ? 'running'
+    : finalUrl ? 'done'
+    : plan?.cuts?.length || canSuggest ? 'ready'
+    : 'idle';
 
   return (
-    <div className="cv-node cv-broll" style={{ '--status-color': dotColor, '--node-accent': '#ff9500' }}>
+    <div className={nsShellClass('cv-broll', shellStatus)} style={{ '--node-accent': '#ff9500' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="video-in" style={{ top: '40%' }} />
-      <Handle type="target" position={Position.Left} id="text-in" style={{ top: '70%' }} />
+      <Handle type="target" position={Position.Left} id="video-in" className="ns-handle" style={{ top: '40%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '40%' }}>VIDEO</span>
+      <Handle type="target" position={Position.Left} id="text-in" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>TEXT</span>
 
-      <div className="cv-broll-header">
-        <div className="cv-broll-dot" />
-        <span className="cv-broll-title">B-Roll</span>
-        <span className="cv-broll-badge">{plan?.cuts?.length || 0} cuts</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="broll" />
+        <div className="ns-id">
+          <span className="ns-title">B-Roll</span>
+          <span className="ns-desc">MOTION-GRAPHIC CUT SPLICER</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{plan?.cuts?.length || 0} CUTS</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-broll-inputs">
@@ -6859,16 +7188,18 @@ function BrollNode({ id }) {
         </label>
       </div>
 
-      <button
-        className="cv-btn cv-btn-broll-suggest"
-        disabled={!canSuggest}
-        onClick={(e) => {
-          e.stopPropagation();
-          onBrollSuggest(id, { videoUrl: upstreamVideoUrl, transcript, durationSec: upstreamDuration, maxCuts });
-        }}
-      >
-        {suggestStatus === 'thinking' ? 'Thinking...' : plan?.cuts?.length ? 'Re-suggest cuts' : 'Suggest B-roll cuts'}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn"
+          disabled={!canSuggest}
+          onClick={(e) => {
+            e.stopPropagation();
+            onBrollSuggest(id, { videoUrl: upstreamVideoUrl, transcript, durationSec: upstreamDuration, maxCuts });
+          }}
+        >
+          {suggestStatus === 'thinking' ? 'Thinking...' : plan?.cuts?.length ? 'Re-suggest cuts' : 'Suggest B-roll cuts'}
+        </button>
+      </div>
 
       {plan?.cuts?.length > 0 && (
         <div className="cv-broll-plan">
@@ -6884,16 +7215,18 @@ function BrollNode({ id }) {
         </div>
       )}
 
-      <button
-        className="cv-btn cv-btn-broll-render"
-        disabled={!canRender}
-        onClick={(e) => {
-          e.stopPropagation();
-          onBrollRender(id, { videoUrl: upstreamVideoUrl, plan });
-        }}
-      >
-        {renderStatus === 'rendering' ? 'Rendering + splicing...' : finalUrl ? 'Re-render' : 'Render + splice'}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn ns-btn-primary"
+          disabled={!canRender}
+          onClick={(e) => {
+            e.stopPropagation();
+            onBrollRender(id, { videoUrl: upstreamVideoUrl, plan });
+          }}
+        >
+          {renderStatus === 'rendering' ? 'Rendering + splicing...' : finalUrl ? 'Re-render' : 'Render + splice'}
+        </button>
+      </div>
 
       {finalUrl && (
         <div className="cv-broll-result">
@@ -6906,7 +7239,8 @@ function BrollNode({ id }) {
             open final mp4
           </a>
           <button
-            className="cv-broll-copy"
+            className="ns-btn"
+            style={{ flex: '0 0 auto', marginLeft: 'auto' }}
             onClick={(e) => { e.stopPropagation(); copyUrl(); }}
           >
             {urlCopied ? 'copied!' : 'copy url'}
@@ -6916,7 +7250,8 @@ function BrollNode({ id }) {
 
       {error && <div className="cv-broll-error">{error}</div>}
 
-      <Handle type="source" position={Position.Right} id="broll-out" />
+      <span className="ns-port-label ns-port-label--right">SPLICED</span>
+      <Handle type="source" position={Position.Right} id="broll-out" className="ns-handle" />
     </div>
   );
 }
@@ -7022,20 +7357,30 @@ function ImageTwoNode({ id, data }) {
   const prev = () => setViewIndex(i => Math.max(0, i - 1));
   const next = () => setViewIndex(i => Math.min(slides.length - 1, i + 1));
 
-  const headerStatusColor = isGenerating ? '#e85d75' : doneCount > 0 ? '#00FFFF' : '#10a37f';
+  const canGenerate = slides.length > 0 && !!apiKey && !isGenerating;
+  const shellStatus = isGenerating ? 'running'
+    : batchStatus === 'error' ? 'error'
+    : doneCount > 0 ? 'done'
+    : canGenerate ? 'ready' : 'idle';
 
   return (
-    <div className="cv-node cv-image2" style={{ '--status-color': headerStatusColor }}>
+    <div className={nsShellClass('cv-image2', shellStatus)} style={{ '--node-accent': '#10a37f' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="prompt-in" />
+      <Handle type="target" position={Position.Left} id="prompt-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">PROMPT</span>
 
-      <div className="cv-image2-header">
-        <span className="cv-image2-dot" />
-        <span className="cv-image2-title">IMAGE-2</span>
-        <span className="cv-image2-badge">{isFreeform ? 'Freeform' : inputScript ? 'Batch' : 'GPT · OpenAI'}</span>
-        {slides.length > 0 && (
-          <span className="cv-gami-slide-count">{isFreeform ? '1 image' : `${slides.length} slides`}</span>
-        )}
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="image-2" />
+        <div className="ns-id">
+          <span className="ns-title">Image-2</span>
+          <span className="ns-desc">TYPOGRAPHY + 16-GAMI IMAGES</span>
+        </div>
+        <div className="ns-cluster">
+          {slides.length > 0 && (
+            <span className="ns-metric">{isFreeform ? '1 IMAGE' : `${doneCount}/${slides.length} SLIDES`}</span>
+          )}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {/* Freeform textarea when no script wired */}
@@ -7060,9 +7405,8 @@ function ImageTwoNode({ id, data }) {
 
       {/* Controls — show when script wired OR freeform has text */}
       {(inputScript || isFreeform) && (
-        <div className="cv-image2-controls">
+        <div className="ns-actions">
           <select
-            className="cv-blotato-select cv-image2-ar"
             value={aspectRatio}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => { e.stopPropagation(); setAspectRatio(e.target.value); }}
@@ -7071,7 +7415,6 @@ function ImageTwoNode({ id, data }) {
           </select>
 
           <select
-            className="cv-blotato-select"
             value={style}
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => { e.stopPropagation(); setStyle(e.target.value); }}
@@ -7117,32 +7460,34 @@ function ImageTwoNode({ id, data }) {
       {/* Download All — fetches every completed image. Falls back to opening
           the URL in a new tab if the kie.ai CDN blocks cross-origin blob fetch. */}
       {doneCount > 0 && (
-        <button
-          className="cv-btn cv-btn-sm cv-btn-download-all"
-          onClick={async (e) => {
-            e.stopPropagation();
-            const ready = slideResults
-              .map((sr, i) => ({ ...sr, idx: i }))
-              .filter(sr => sr.status === 'done' && sr.url);
-            for (const sr of ready) {
-              try {
-                const resp = await fetch(sr.url);
-                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-                const blob = await resp.blob();
-                const a = document.createElement('a');
-                a.href = URL.createObjectURL(blob);
-                a.download = `image2_slide_${sr.idx + 1}.png`;
-                a.click();
-                URL.revokeObjectURL(a.href);
-              } catch {
-                window.open(sr.url, '_blank');
+        <div className="ns-actions">
+          <button
+            className="ns-btn"
+            onClick={async (e) => {
+              e.stopPropagation();
+              const ready = slideResults
+                .map((sr, i) => ({ ...sr, idx: i }))
+                .filter(sr => sr.status === 'done' && sr.url);
+              for (const sr of ready) {
+                try {
+                  const resp = await fetch(sr.url);
+                  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                  const blob = await resp.blob();
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(blob);
+                  a.download = `image2_slide_${sr.idx + 1}.png`;
+                  a.click();
+                  URL.revokeObjectURL(a.href);
+                } catch {
+                  window.open(sr.url, '_blank');
+                }
+                await new Promise(r => setTimeout(r, 150));
               }
-              await new Promise(r => setTimeout(r, 150));
-            }
-          }}
-        >
-          Download All ({doneCount})
-        </button>
+            }}
+          >
+            Download All ({doneCount})
+          </button>
+        </div>
       )}
 
       {expanded && slides.length > 0 && (
@@ -7185,21 +7530,24 @@ function ImageTwoNode({ id, data }) {
         </div>
       )}
 
-      <button
-        className="cv-btn cv-btn-image2"
-        disabled={slides.length === 0 || !apiKey || isGenerating}
-        onClick={(e) => {
-          e.stopPropagation();
-          onImageTwoBatchGenerate(id, apiKey, slidePrompts, aspectRatio);
-          setExpanded(true);
-        }}
-      >
-        {isGenerating ? `Generating ${genCount}/${slides.length}...`
-          : isFreeform ? (doneCount > 0 ? 'Regenerate' : 'Generate Image')
-          : doneCount > 0 ? `Regenerate All (${slides.length})` : `Generate All (${slides.length})`}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn ns-btn-primary"
+          disabled={slides.length === 0 || !apiKey || isGenerating}
+          onClick={(e) => {
+            e.stopPropagation();
+            onImageTwoBatchGenerate(id, apiKey, slidePrompts, aspectRatio);
+            setExpanded(true);
+          }}
+        >
+          {isGenerating ? `Generating ${genCount}/${slides.length}...`
+            : isFreeform ? (doneCount > 0 ? 'Regenerate' : 'Generate Image')
+            : doneCount > 0 ? `Regenerate All (${slides.length})` : `Generate All (${slides.length})`}
+        </button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="image-out" />
+      <span className="ns-port-label ns-port-label--right">IMAGES</span>
+      <Handle type="source" position={Position.Right} id="image-out" className="ns-handle" />
     </div>
   );
 }
@@ -7252,6 +7600,10 @@ function QCGateNode({ id }) {
   };
   const vc = verdict ? verdictColors[verdict.verdict] : '#555';
   const taintBar = verdict ? `${Math.round(verdict.taintScore * 100)}%` : '—';
+  const shellStatus = !verdict ? 'idle'
+    : verdict.verdict === 'SHIP' ? 'done'
+    : verdict.verdict === 'REJECT' ? 'error'
+    : 'ready';
 
   const copy = async () => {
     if (!verdict) return;
@@ -7260,36 +7612,46 @@ function QCGateNode({ id }) {
   };
 
   return (
-    <div className="cv-node cv-qcgate" style={{ '--verdict-color': vc }}>
+    <div className={nsShellClass('cv-qcgate', shellStatus)} style={{ '--verdict-color': vc, '--node-accent': '#8b5cf6' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="qc-in" />
+      <Handle type="target" position={Position.Left} id="qc-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">INPUT</span>
 
-      <div className="cv-qcgate-header">
-        <span className="cv-qcgate-shield">⬢</span>
-        <span className="cv-qcgate-title">QC GATE</span>
-        <span className="cv-qcgate-badge">GATE</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="qc-gate" />
+        <div className="ns-id">
+          <span className="ns-title">QC Gate</span>
+          <span className="ns-desc">INJECTION SIGNATURE SCAN</span>
+        </div>
+        <div className="ns-cluster">
+          {verdict && <span className="ns-metric">{verdict.verdict}</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
-      <div className="cv-qcgate-mode">
+      <div className="ns-actions">
         <button
-          className={`cv-qcgate-modebtn ${mode === 'text' ? 'active' : ''}`}
+          className={`ns-btn${mode === 'text' ? ' is-on' : ''}`}
           onClick={(e) => { e.stopPropagation(); setMode('text'); }}
         >Text</button>
         <button
-          className={`cv-qcgate-modebtn ${mode === 'metadata' ? 'active' : ''}`}
+          className={`ns-btn${mode === 'metadata' ? ' is-on' : ''}`}
           onClick={(e) => { e.stopPropagation(); setMode('metadata'); }}
         >Metadata</button>
       </div>
 
       {!upstream && (
-        <textarea
-          className="cv-qcgate-input"
-          placeholder={mode === 'text' ? 'Paste text to scan for injection signatures, or wire a node into the left handle.' : 'Paste metadata JSON with title, description, chapters, vertical_clips.'}
-          value={manualText}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => { e.stopPropagation(); setManualText(e.target.value); }}
-          rows={3}
-        />
+        <div className="cv-qcgate-row">
+          <textarea
+            className="cv-qcgate-input nodrag"
+            placeholder={mode === 'text' ? 'Paste text to scan for injection signatures, or wire a node into the left handle.' : 'Paste metadata JSON with title, description, chapters, vertical_clips.'}
+            value={manualText}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onChange={(e) => { e.stopPropagation(); setManualText(e.target.value); }}
+            rows={3}
+          />
+        </div>
       )}
 
       {upstream && (
@@ -7338,13 +7700,14 @@ function QCGateNode({ id }) {
             </>
           )}
 
-          <button className="cv-btn cv-btn-sm cv-qcgate-copy" onClick={(e) => { e.stopPropagation(); copy(); }}>
+          <button className="ns-btn cv-qcgate-copy" onClick={(e) => { e.stopPropagation(); copy(); }}>
             Copy Report
           </button>
         </div>
       )}
 
-      <Handle type="source" position={Position.Right} id="qc-pass" />
+      <span className="ns-port-label ns-port-label--right">PASS</span>
+      <Handle type="source" position={Position.Right} id="qc-pass" className="ns-handle" />
     </div>
   );
 }
@@ -7528,17 +7891,24 @@ function AssetSequenceNode({ id }) {
     });
   };
 
-  const dotColor = assets.some(a => a.url || a.text) ? '#14b8a6' : '#555';
+  const shellStatus = assets.some(a => a.url || a.text) ? 'done' : 'idle';
 
   return (
-    <div className="cv-node cv-asset-sequence nowheel" style={{ '--status-color': dotColor, '--node-accent': '#14b8a6' }}>
+    <div className={`${nsShellClass('cv-asset-sequence', shellStatus)} nowheel`} style={{ '--node-accent': '#14b8a6' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="script-in" />
+      <Handle type="target" position={Position.Left} id="script-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">SCRIPT</span>
 
-      <div className="cv-asset-sequence-header">
-        <div className="cv-asset-sequence-dot" />
-        <span className="cv-asset-sequence-title">Asset Sequence</span>
-        <span className="cv-asset-sequence-badge">{assets.length} item{assets.length === 1 ? '' : 's'}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="asset-sequence" />
+        <div className="ns-id">
+          <span className="ns-title">Asset Sequence</span>
+          <span className="ns-desc">CARTESIAN CONTENT POOL</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{assets.length} ITEM{assets.length === 1 ? '' : 'S'}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {isScriptPaced && (
@@ -7668,12 +8038,15 @@ function AssetSequenceNode({ id }) {
         ))}
       </div>
 
-      <button
-        className="cv-asset-sequence-add"
-        onClick={(e) => { e.stopPropagation(); addAsset(); }}
-      >+ Add asset</button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn"
+          onClick={(e) => { e.stopPropagation(); addAsset(); }}
+        >+ Add asset</button>
+      </div>
 
-      <Handle type="source" position={Position.Right} id="sequence-out" />
+      <span className="ns-port-label ns-port-label--right">SEQUENCE</span>
+      <Handle type="source" position={Position.Right} id="sequence-out" className="ns-handle" />
     </div>
   );
 }
@@ -7737,23 +8110,30 @@ function MotionBakeNode({ id }) {
   const canPlan = !!script && planStatus !== 'planning';
   const canBake = beats.length > 0 && bakeStatus !== 'baking';
 
-  const dotColor = bakeStatus === 'baking' || planStatus === 'planning' ? '#e85d75'
-    : assets.length > 0 && assets.every(a => a.url) ? '#00FFFF'
-    : beats.length > 0 ? '#7ed957'
-    : canPlan ? '#7ed957'
-    : '#555';
+  const shellStatus = bakeStatus === 'baking' || planStatus === 'planning' ? 'running'
+    : error ? 'error'
+    : assets.length > 0 && assets.every(a => a.url) ? 'done'
+    : beats.length > 0 || canPlan ? 'ready'
+    : 'idle';
 
   return (
-    <div className="cv-node cv-motion-bake nowheel" style={{ '--status-color': dotColor, '--node-accent': '#7ed957' }}>
+    <div className={`${nsShellClass('cv-motion-bake', shellStatus)} nowheel`} style={{ '--node-accent': '#7ed957' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="script-in" />
+      <Handle type="target" position={Position.Left} id="script-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">SCRIPT</span>
 
-      <div className="cv-motion-bake-header">
-        <div className="cv-motion-bake-dot" />
-        <span className="cv-motion-bake-title">Motion Bake</span>
-        <span className="cv-motion-bake-badge">
-          {beats.length > 0 ? `${beats.length} beat${beats.length === 1 ? '' : 's'}` : 'script → motion'}
-        </span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="motion-bake" />
+        <div className="ns-id">
+          <span className="ns-title">Motion Bake</span>
+          <span className="ns-desc">SCRIPT TO MOTION ASSETS</span>
+        </div>
+        <div className="ns-cluster">
+          {beats.length > 0 && (
+            <span className="ns-metric">{beats.length} BEAT{beats.length === 1 ? '' : 'S'}</span>
+          )}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-motion-bake-baseinfo">
@@ -7795,18 +8175,22 @@ function MotionBakeNode({ id }) {
         <span className="cv-motion-bake-accent-hex">{accentColor}</span>
       </label>
 
-      <button
-        className="cv-btn cv-btn-motion-bake-plan"
-        disabled={!canPlan}
-        onClick={(e) => {
-          e.stopPropagation();
-          onMotionBakePlan(id, { script, accentColor });
-        }}
-      >
-        {planStatus === 'planning' ? 'Planning beats…'
-          : beats.length > 0 ? 'Re-plan beats'
-          : 'Plan beats'}
-      </button>
+      {/* One primary max: "Plan beats" is the true CTA until beats exist,
+          then "Bake all beats" takes over and plan demotes to a ghost. */}
+      <div className="ns-actions">
+        <button
+          className={beats.length > 0 ? 'ns-btn' : 'ns-btn ns-btn-primary'}
+          disabled={!canPlan}
+          onClick={(e) => {
+            e.stopPropagation();
+            onMotionBakePlan(id, { script, accentColor });
+          }}
+        >
+          {planStatus === 'planning' ? 'Planning beats…'
+            : beats.length > 0 ? 'Re-plan beats'
+            : 'Plan beats'}
+        </button>
+      </div>
 
       {beats.length > 0 && (
         <div className="cv-motion-bake-beats">
@@ -7837,18 +8221,20 @@ function MotionBakeNode({ id }) {
       )}
 
       {beats.length > 0 && (
-        <button
-          className="cv-btn cv-btn-motion-bake-render"
-          disabled={!canBake}
-          onClick={(e) => {
-            e.stopPropagation();
-            onMotionBakeRender(id, { beats, accentColor });
-          }}
-        >
-          {bakeStatus === 'baking' ? 'Baking… (this takes a minute)'
-            : assets.length > 0 ? 'Re-bake all beats'
-            : 'Bake all beats'}
-        </button>
+        <div className="ns-actions">
+          <button
+            className="ns-btn ns-btn-primary"
+            disabled={!canBake}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMotionBakeRender(id, { beats, accentColor });
+            }}
+          >
+            {bakeStatus === 'baking' ? 'Baking… (this takes a minute)'
+              : assets.length > 0 ? 'Re-bake all beats'
+              : 'Bake all beats'}
+          </button>
+        </div>
       )}
 
       {assets.length > 0 && (
@@ -7859,7 +8245,8 @@ function MotionBakeNode({ id }) {
 
       {error && <div className="cv-motion-bake-error">{error}</div>}
 
-      <Handle type="source" position={Position.Right} id="sequence-out" />
+      <span className="ns-port-label ns-port-label--right">SEQUENCE</span>
+      <Handle type="source" position={Position.Right} id="sequence-out" className="ns-handle" />
     </div>
   );
 }
@@ -8050,23 +8437,29 @@ function SkyframePickerNode({ id }) {
   const anyRendering = slots.some(s => s.renderStatus === 'rendering');
   const doneCount = slots.filter(s => s.renderStatus === 'done').length;
 
-  const dotColor = anyRendering ? '#e85d75'
-    : doneCount === slots.length && doneCount > 0 ? '#00FFFF'
-    : doneCount > 0 ? '#FFD24A'
-    : '#555';
+  const shellStatus = anyRendering ? 'running'
+    : doneCount === slots.length && doneCount > 0 ? 'done'
+    : doneCount > 0 ? 'ready'
+    : 'idle';
 
   // Stop-propagation helpers for nested form controls (avoids React Flow
   // hijacking clicks/drags on text inputs inside the node).
   const stop = (e) => { e.stopPropagation(); };
 
   return (
-    <div className="cv-node cv-skyframe-picker nowheel" style={{ '--status-color': dotColor }}>
+    <div className={`${nsShellClass('cv-skyframe-picker', shellStatus)} nowheel`} style={{ '--node-accent': '#FFD24A' }}>
       <NodeDeleteBtn nodeId={id} />
 
-      <div className="cv-skyframe-header">
-        <div className="cv-skyframe-dot" />
-        <span>SKYFRAME PICKER</span>
-        <span className="cv-skyframe-counter">{doneCount}/{slots.length}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="skyframe-picker" />
+        <div className="ns-id">
+          <span className="ns-title">Skyframe Picker</span>
+          <span className="ns-desc">TASTE-BAKED EFFECT SLOTS</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{doneCount}/{slots.length} DONE</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-skyframe-slots">
@@ -8253,24 +8646,28 @@ function SkyframePickerNode({ id }) {
         ))}
       </div>
 
-      <button
-        className="cv-skyframe-add"
-        onClick={(e) => { stop(e); addSlot(); }}
-      >+ add slot</button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn"
+          onClick={(e) => { stop(e); addSlot(); }}
+        >+ add slot</button>
 
-      <button
-        className="cv-skyframe-btn-all nodrag"
-        onClick={(e) => { stop(e); renderAll(); }}
-        onMouseDown={stop}
-        disabled={anyRendering || slots.length === 0}
-      >
-        {anyRendering ? 'rendering…' : 'render all'}
-      </button>
+        <button
+          className="ns-btn ns-btn-primary nodrag"
+          onClick={(e) => { stop(e); renderAll(); }}
+          onMouseDown={stop}
+          disabled={anyRendering || slots.length === 0}
+        >
+          {anyRendering ? 'rendering…' : 'render all'}
+        </button>
+      </div>
 
+      <span className="ns-port-label ns-port-label--right">ASSETS</span>
       <HandleWithTip
         type="source"
         position={Position.Right}
         id="sequence-out"
+        className="ns-handle"
         tip="output → asset-sequence · drop into Cartesian Composer (content-pool)"
       />
     </div>
@@ -8485,34 +8882,43 @@ function CommandRunnerNode({ id }) {
   }, [id]);
 
   const stop_ = (e) => { e.stopPropagation(); };
-  const dotColor = status === 'running' ? '#4ade80'
-    : status === 'done' ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : status === 'killed' ? '#FFD24A'
-    : '#555';
 
   return (
-    <div className="cv-node cv-cmd-runner nowheel" style={{ '--status-color': dotColor }}>
+    <div className={`${nsShellClass('cv-cmd-runner', status)} nowheel`} style={{ '--node-accent': '#4ade80' }}>
       <NodeDeleteBtn nodeId={id} />
 
+      <span className="ns-port-label ns-port-label--left">CONTEXT</span>
       <HandleWithTip
         type="target"
         position={Position.Left}
         id="context-in"
+        className="ns-handle"
         tip="context in ← wire any text-emitting node (script, prompt, transcript, prd)"
       />
 
-      <div className="cv-cmd-header">
-        <div className="cv-cmd-dot" />
-        <span>COMMAND RUNNER</span>
-        {exitCode !== null && (
-          <span className={`cv-cmd-exit cv-cmd-exit-${exitCode === 0 ? 'ok' : 'err'}`}>
-            exit {exitCode}
-          </span>
-        )}
-        {status === 'running' && <span className="cv-cmd-exit cv-cmd-exit-running">running…</span>}
-        {status === 'killed' && <span className="cv-cmd-exit cv-cmd-exit-killed">killed</span>}
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="cmd-runner" />
+        <div className="ns-id">
+          <span className="ns-title">Command Runner</span>
+          <span className="ns-desc">SHELL EXEC · SSE STREAM</span>
+        </div>
+        <div className="ns-cluster">
+          <NsPill status={status} />
+        </div>
       </div>
+
+      {/* cv-cmd-exit badge system (design-system component) — lives in the
+          body now that the header speaks the shared ns grammar. */}
+      {(exitCode !== null || status === 'killed') && (
+        <div className="cv-cmd-field">
+          {exitCode !== null && (
+            <span className={`cv-cmd-exit cv-cmd-exit-${exitCode === 0 ? 'ok' : 'err'}`}>
+              exit {exitCode}
+            </span>
+          )}
+          {status === 'killed' && <span className="cv-cmd-exit cv-cmd-exit-killed">killed</span>}
+        </div>
+      )}
 
       {hasWire && (
         <div className="cv-cmd-wire">
@@ -8572,20 +8978,20 @@ function CommandRunnerNode({ id }) {
         {status === 'running' && <div className="cv-cmd-cursor">▋</div>}
       </div>
 
-      <div className="cv-cmd-buttons">
+      <div className="ns-actions">
         {status === 'running' ? (
-          <button className="cv-cmd-btn cv-cmd-btn-stop nodrag"
+          <button className="ns-btn ns-btn-primary nodrag"
             onClick={(e) => { stop_(e); stop(); }} onMouseDown={stop_}>
             stop
           </button>
         ) : (
-          <button className="cv-cmd-btn cv-cmd-btn-run nodrag"
+          <button className="ns-btn ns-btn-primary nodrag"
             onClick={(e) => { stop_(e); run(); }} onMouseDown={stop_}
             disabled={!command.trim()}>
             run
           </button>
         )}
-        <button className="cv-cmd-btn cv-cmd-btn-clear nodrag"
+        <button className="ns-btn nodrag"
           onClick={(e) => { stop_(e); clear(); }} onMouseDown={stop_}
           disabled={output.length === 0 && status === 'idle'}>
           clear
@@ -8820,28 +9226,31 @@ function TerminalNode({ id }) {
 
   const stop_ = (e) => { e.stopPropagation(); };
 
-  const dotColor = status === 'connected' ? '#10b981'
-    : status === 'connecting' ? '#FFD24A'
-    : status === 'error' ? '#e74c3c'
-    : status === 'disconnected' ? '#FFD24A'
-    : '#555';
+  // Shell state + pill copy — 'connected' is a live session (cyan family per
+  // the done/live/wired rule), 'connecting' breathes as running.
+  const shellStatus = { connecting: 'running', connected: 'done', error: 'error' }[status] || 'idle';
+  const pill = {
+    connecting: { cls: '', label: 'CONNECTING' },
+    connected: { cls: ' is-done', label: 'LIVE' },
+    disconnected: { cls: '', label: 'CLOSED' },
+    error: { cls: ' is-error', label: 'ERROR' },
+  }[status] || { cls: '', label: 'IDLE' };
 
   const restart = () => setRestartCounter(c => c + 1);
 
   return (
-    <div className="cv-node cv-terminal nowheel" style={{ '--status-color': dotColor }}>
+    <div className={`${nsShellClass('cv-terminal', shellStatus)} nowheel`} style={{ '--node-accent': '#10b981' }}>
       <NodeDeleteBtn nodeId={id} />
 
-      <div className="cv-terminal-header">
-        <div className="cv-terminal-dot" />
-        <span>TERMINAL</span>
-        <span className={`cv-terminal-stat cv-terminal-stat-${status}`}>
-          {status === 'connecting' ? 'connecting…'
-            : status === 'connected' ? '● live'
-            : status === 'disconnected' ? 'closed'
-            : status === 'error' ? '⚠ error'
-            : ''}
-        </span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="terminal" />
+        <div className="ns-id">
+          <span className="ns-title">Terminal</span>
+          <span className="ns-desc">REAL PTY SHELL</span>
+        </div>
+        <div className="ns-cluster">
+          <span className={`ns-pill${pill.cls}`}>{pill.label}</span>
+        </div>
       </div>
 
       {errorMsg && (
@@ -8857,37 +9266,45 @@ function TerminalNode({ id }) {
       />
 
       {(status === 'disconnected' || status === 'error') && (
-        <button
-          className="cv-terminal-btn-restart nodrag"
-          onClick={(e) => { stop_(e); restart(); }}
-          onMouseDown={stop_}
-        >
-          restart shell
-        </button>
+        <div className="ns-actions">
+          <button
+            className="ns-btn ns-btn-primary nodrag"
+            onClick={(e) => { stop_(e); restart(); }}
+            onMouseDown={stop_}
+          >
+            restart shell
+          </button>
+        </div>
       )}
 
       {/* LivePreview wire-outs. Three vertically stacked handles on the right
           edge — operator's wire-choice IS the preview mode. Each handle's
           label shows on hover so it's obvious which downstream behavior to
           expect. */}
+      <span className="ns-port-label ns-port-label--right" style={{ top: '30%' }}>STDOUT</span>
       <HandleWithTip
         type="source"
         position={Position.Right}
         id="stdout-out"
+        className="ns-handle"
         tip="stdout → LivePreview log mode (ANSI-stripped tail)"
         style={{ top: '30%' }}
       />
+      <span className="ns-port-label ns-port-label--right" style={{ top: '55%' }}>URLS</span>
       <HandleWithTip
         type="source"
         position={Position.Right}
         id="urls-out"
+        className="ns-handle"
         tip="urls → LivePreview iframe mode (auto-detected http/localhost URLs)"
         style={{ top: '55%' }}
       />
+      <span className="ns-port-label ns-port-label--right" style={{ top: '80%' }}>CWD FILE</span>
       <HandleWithTip
         type="source"
         position={Position.Right}
         id="cwd-out"
+        className="ns-handle"
         tip="cwd file → LivePreview file mode (newest file in working dir)"
         style={{ top: '80%' }}
       />
@@ -8974,15 +9391,17 @@ function LivePreviewNode({ id }) {
 
   const wired = !!inEdge;
   const live = !!upstream?.terminalLive;
-  const dotColor = !wired ? '#555'
-    : mode === 'idle' ? '#FFD24A'
-    : live ? '#34d399'
-    : '#00ffff';
+  // Shell status: unwired = idle, wired-but-silent = ready (gold), a live
+  // upstream stream = running, content on screen = done (cyan, never green).
+  const shellStatus = !wired ? 'idle'
+    : mode === 'idle' ? 'ready'
+    : live ? 'running'
+    : 'done';
 
   const modeLabel = mode === 'log' ? 'LOG TAIL'
-    : mode === 'url' ? 'URL · iframe'
-    : mode === 'url-static' ? 'URL · iframe'
-    : mode === 'file' ? `FILE · ${latestFile?.kind || 'unknown'}`
+    : mode === 'url' ? 'URL · IFRAME'
+    : mode === 'url-static' ? 'URL · IFRAME'
+    : mode === 'file' ? `FILE · ${(latestFile?.kind || 'unknown').toUpperCase()}`
     : wired ? 'WAITING…'
     : 'NO WIRE';
 
@@ -9034,33 +9453,24 @@ function LivePreviewNode({ id }) {
   };
 
   return (
-    <div className="cv-node nowheel" style={{
-      '--status-color': dotColor,
-      '--node-accent': '#34d399',
-      minWidth: 320,
-      maxWidth: 480,
-    }}>
+    <div className={`${nsShellClass('cv-live-preview', shellStatus)} nowheel`} style={{ '--node-accent': '#34d399' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="preview-in" />
+      <Handle type="target" position={Position.Left} id="preview-in" className="ns-handle" />
+      <span className="ns-port-label ns-port-label--left">PREVIEW</span>
 
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: 8,
-        padding: '8px 10px', borderBottom: '1px solid rgba(52, 211, 153, 0.25)',
-        background: 'linear-gradient(90deg, rgba(52,211,153,0.15), transparent)',
-      }}>
-        <div style={{
-          width: 8, height: 8, borderRadius: '50%', background: dotColor,
-          boxShadow: live ? `0 0 6px ${dotColor}` : 'none',
-        }} />
-        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, color: '#e8e8e8' }}>
-          LIVE PREVIEW
-        </span>
-        <span style={{ marginLeft: 'auto', fontSize: 9, color: '#34d399', fontFamily: 'monospace', letterSpacing: 0.5 }}>
-          {modeLabel}
-        </span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="live-preview" />
+        <div className="ns-id">
+          <span className="ns-title">Live Preview</span>
+          <span className="ns-desc">TERMINAL WIRE VIEWER</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{modeLabel}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
-      <div style={{ padding: 8, boxSizing: 'border-box' }}>
+      <div className="ns-body">
         {!wired && (
           <div style={{ fontSize: 11, color: '#888', padding: 12, textAlign: 'center', fontStyle: 'italic' }}>
             wire a Terminal output handle<br />
@@ -9392,34 +9802,39 @@ function SunoNode({ id }) {
     }
   };
 
-  const dotColor = status === 'submitting' || status === 'polling' ? '#fb923c'
-    : status === 'done' ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : '#555';
+  const shellStatus = { submitting: 'running', polling: 'running', done: 'done', error: 'error' }[status]
+    || (apiPromptReady && apiKey ? 'ready' : 'idle');
 
   return (
-    <div className="cv-node cv-suno nowheel" style={{ '--status-color': dotColor }}>
+    <div className={`${nsShellClass('cv-suno', shellStatus)} nowheel`} style={{ '--node-accent': '#fb923c' }}>
       <NodeDeleteBtn nodeId={id} />
+      <span className="ns-port-label ns-port-label--left">SEED</span>
       <HandleWithTip
         type="target"
         position={Position.Left}
         id="context-in"
+        className="ns-handle"
         tip="prompt seed ← wire any text-emitting node (script, diary, transcript, prd)"
       />
+      <span className="ns-port-label ns-port-label--right">AUDIO</span>
       <HandleWithTip
         type="source"
         position={Position.Right}
         id="audio-out"
+        className="ns-handle"
         tip="output → audio mp3 · wire to Cartesian / Stack Video / Command Runner for downstream use"
       />
 
-      <div className="cv-suno-header">
-        <div className="cv-suno-dot" />
-        <span>SUNO</span>
-        {status === 'submitting' && <span className="cv-suno-stat cv-suno-stat-running">submitting…</span>}
-        {status === 'polling' && <span className="cv-suno-stat cv-suno-stat-running">polling · {elapsed}s</span>}
-        {status === 'done' && <span className="cv-suno-stat cv-suno-stat-done">✓ done</span>}
-        {status === 'error' && <span className="cv-suno-stat cv-suno-stat-error">⚠ error</span>}
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="suno" />
+        <div className="ns-id">
+          <span className="ns-title">Suno</span>
+          <span className="ns-desc">KIE.AI MUSIC GEN</span>
+        </div>
+        <div className="ns-cluster">
+          {status === 'polling' && <span className="ns-metric">{elapsed}S</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       {hasWire && (
@@ -9654,17 +10069,19 @@ function SunoNode({ id }) {
         </div>
       )}
 
-      <button
-        className="cv-suno-btn nodrag"
-        onClick={(e) => { stop_(e); generate(); }}
-        onMouseDown={stop_}
-        disabled={status === 'submitting' || status === 'polling' || !apiPromptReady || !apiKey}
-      >
-        {status === 'submitting' ? 'submitting…'
-          : status === 'polling' ? `polling · ${elapsed}s`
-          : status === 'done' ? 'regenerate'
-          : 'generate'}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn ns-btn-primary nodrag"
+          onClick={(e) => { stop_(e); generate(); }}
+          onMouseDown={stop_}
+          disabled={status === 'submitting' || status === 'polling' || !apiPromptReady || !apiKey}
+        >
+          {status === 'submitting' ? 'submitting…'
+            : status === 'polling' ? `polling · ${elapsed}s`
+            : status === 'done' ? 'regenerate'
+            : 'generate'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -9740,10 +10157,10 @@ function MindWireNode({ id }) {
     }
   };
 
-  const dotColor = status === 'loading' ? '#38bdf8'
-    : resolvedText ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : '#555';
+  const shellStatus = status === 'loading' ? 'running'
+    : resolvedText ? 'done'
+    : status === 'error' ? 'error'
+    : 'idle';
 
   // Format mtime for the file source — "loaded 2m ago"-style display so the
   // operator can tell at a glance if the file is stale relative to a recent
@@ -9762,21 +10179,27 @@ function MindWireNode({ id }) {
   })();
 
   return (
-    <div className="cv-node cv-mindwire nowheel" style={{ '--status-color': dotColor }}>
+    <div className={`${nsShellClass('cv-mindwire', shellStatus)} nowheel`} style={{ '--node-accent': '#38bdf8' }}>
       <NodeDeleteBtn nodeId={id} />
+      <span className="ns-port-label ns-port-label--right">TEXT</span>
       <HandleWithTip
         type="source"
         position={Position.Right}
         id="mind-out"
+        className="ns-handle"
         tip="output → text · wire to Command Runner / Suno / any text-consuming node"
       />
 
-      <div className="cv-mindwire-header">
-        <div className="cv-mindwire-dot" />
-        <span>MIND WIRE</span>
-        {resolvedText && (
-          <span className="cv-mindwire-stat">{resolvedBytes.toLocaleString()} bytes</span>
-        )}
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="mindwire" />
+        <div className="ns-id">
+          <span className="ns-title">Mind Wire</span>
+          <span className="ns-desc">PASTE/FILE → WIRED TEXT</span>
+        </div>
+        <div className="ns-cluster">
+          {resolvedText && <span className="ns-metric">{resolvedBytes.toLocaleString()} B</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-mindwire-source-row">
@@ -9831,7 +10254,7 @@ function MindWireNode({ id }) {
               onClick={stop_} onMouseDown={stop_}
             />
             <button
-              className="nodrag"
+              className="ns-btn nodrag"
               onClick={(e) => { stop_(e); mwOpenFilePicker({
                 key: 'mindwire', label: 'a text file',
                 startDir: '.',
@@ -9839,13 +10262,14 @@ function MindWireNode({ id }) {
               }, (p) => setFilePath(p)); }}
               onMouseDown={stop_}
               title="Browse for file"
-              style={{ padding: '6px 9px', fontSize: 13, background: 'var(--bg-card, #1a1a24)', border: '1px solid var(--border, #2a2a35)', borderRadius: 4, cursor: 'pointer' }}
+              style={{ flex: '0 0 auto' }}
             >📁</button>
             <button
-              className="cv-mindwire-btn-load nodrag"
+              className="ns-btn nodrag"
               onClick={(e) => { stop_(e); loadFile(); }}
               onMouseDown={stop_}
               disabled={status === 'loading' || !filePath.trim()}
+              style={{ flex: '0 0 auto' }}
             >
               {status === 'loading' ? 'loading…' : 'load'}
             </button>
@@ -10217,11 +10641,10 @@ function CartesianComposerNode({ id }) {
 
   const canRender = !!upstreamVideoUrl && zones.length > 0 && status !== 'rendering';
 
-  const dotColor = status === 'rendering' ? '#e85d75'
-    : finalUrl ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : canRender ? '#a855f7'
-    : '#555';
+  const shellStatus = status === 'rendering' ? 'running'
+    : status === 'error' ? 'error'
+    : finalUrl ? 'done'
+    : canRender ? 'ready' : 'idle';
 
   return (
     // `nowheel` lets the wheel scroll inside this node instead of triggering
@@ -10229,15 +10652,23 @@ function CartesianComposerNode({ id }) {
     // multiple zones), so this matches user intent — wheel over the node = scroll
     // the form, wheel over empty canvas = zoom. Same pattern used by FFmpeg /
     // Chroma Composite nodes.
-    <div className="cv-node cv-cartesian nowheel" style={{ '--status-color': dotColor, '--node-accent': '#a855f7' }}>
+    <div className={`${nsShellClass('cv-cartesian', shellStatus)} nowheel`} style={{ '--node-accent': '#a855f7' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="base-video" style={{ top: '40%' }} />
-      <Handle type="target" position={Position.Left} id="content-pool" style={{ top: '70%' }} />
+      <Handle type="target" position={Position.Left} id="base-video" className="ns-handle" style={{ top: '40%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '40%' }}>BASE</span>
+      <Handle type="target" position={Position.Left} id="content-pool" className="ns-handle" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>POOL</span>
 
-      <div className="cv-cartesian-header">
-        <div className="cv-cartesian-dot" />
-        <span className="cv-cartesian-title">Cartesian Composer</span>
-        <span className="cv-cartesian-badge">{zones.length} zone{zones.length === 1 ? '' : 's'}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="cartesian" />
+        <div className="ns-id">
+          <span className="ns-title">Cartesian Composer</span>
+          <span className="ns-desc">TIMED % COORD OVERLAYS</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{zones.length} ZONE{zones.length === 1 ? '' : 'S'}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
       <div className="cv-cartesian-baseinfo">
@@ -10675,19 +11106,19 @@ function CartesianComposerNode({ id }) {
         );})}
       </div>
 
-      <div className="cv-cartesian-zone-actions">
+      <div className="ns-actions">
         <button
-          className="cv-cartesian-add"
+          className="ns-btn"
           onClick={(e) => { e.stopPropagation(); addZone(); }}
         >+ Add zone</button>
         <button
-          className="cv-cartesian-resequence"
+          className="ns-btn"
           disabled={zones.length < 2}
           title="Re-space all zones to 5s duration with 1s gaps, in current order"
           onClick={(e) => { e.stopPropagation(); autoSequenceZones(); }}
         >↻ Auto-sequence</button>
         <button
-          className="cv-cartesian-syncpool"
+          className="ns-btn"
           disabled={assetPool.length === 0}
           title="Create one zone per asset in the pool, each linked + auto-sequenced. Existing zones with content are preserved; only assets without a sourcing zone get new zones."
           onClick={(e) => {
@@ -10721,33 +11152,35 @@ function CartesianComposerNode({ id }) {
         >📥 Sync from pool</button>
       </div>
 
-      <button
-        className="cv-btn cv-btn-cartesian"
-        disabled={!canRender}
-        onClick={(e) => {
-          e.stopPropagation();
-          // Expand asset references into concrete content before sending. The
-          // server endpoint stays asset-agnostic — it only sees fully-resolved
-          // zones with contentUrl/contentText.
-          const expandedZones = zones.map(z => {
-            if (!z.sourceAssetId) return z;
-            const a = assetPool.find(x => x.id === z.sourceAssetId);
-            if (!a) return z;  // asset went away — fall back to inline fields
-            return {
-              ...z,
-              type: a.type,
-              contentUrl: a.url || z.contentUrl,
-              contentText: a.text || z.contentText,
-              contentColor: a.color || z.contentColor,
-              contentBg: a.bg || z.contentBg,
-              contentFontSize: a.fontSize || z.contentFontSize,
-            };
-          });
-          onCartesianRender(id, { videoUrl: upstreamVideoUrl, zones: expandedZones, durationSec: upstreamDuration, baseLoop });
-        }}
-      >
-        {status === 'rendering' ? 'Rendering...' : finalUrl ? 'Re-render' : 'Render composite'}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn ns-btn-primary"
+          disabled={!canRender}
+          onClick={(e) => {
+            e.stopPropagation();
+            // Expand asset references into concrete content before sending. The
+            // server endpoint stays asset-agnostic — it only sees fully-resolved
+            // zones with contentUrl/contentText.
+            const expandedZones = zones.map(z => {
+              if (!z.sourceAssetId) return z;
+              const a = assetPool.find(x => x.id === z.sourceAssetId);
+              if (!a) return z;  // asset went away — fall back to inline fields
+              return {
+                ...z,
+                type: a.type,
+                contentUrl: a.url || z.contentUrl,
+                contentText: a.text || z.contentText,
+                contentColor: a.color || z.contentColor,
+                contentBg: a.bg || z.contentBg,
+                contentFontSize: a.fontSize || z.contentFontSize,
+              };
+            });
+            onCartesianRender(id, { videoUrl: upstreamVideoUrl, zones: expandedZones, durationSec: upstreamDuration, baseLoop });
+          }}
+        >
+          {status === 'rendering' ? 'Rendering...' : finalUrl ? 'Re-render' : 'Render composite'}
+        </button>
+      </div>
 
       {finalUrl && (
         <div className="cv-cartesian-result">
@@ -10764,7 +11197,8 @@ function CartesianComposerNode({ id }) {
 
       {error && <div className="cv-cartesian-error">{error}</div>}
 
-      <Handle type="source" position={Position.Right} id="composite-out" />
+      <span className="ns-port-label ns-port-label--right">COMPOSITE</span>
+      <Handle type="source" position={Position.Right} id="composite-out" className="ns-handle" />
     </div>
   );
 }
@@ -10815,17 +11249,27 @@ function PixelForgeNode({ id }) {
     (styleByCat[s.category] = styleByCat[s.category] || []).push(s);
   });
 
-  return (
-    <div className="cv-node cv-pixel-forge" style={{ '--status-color': prompts.length > 0 ? '#00FFFF' : canGenerate ? '#f97316' : '#555', '--node-accent': '#f97316' }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="subject-in" />
+  const shellStatus = prompts.length > 0 ? 'done' : canGenerate ? 'ready' : 'idle';
 
-      <div className="cv-pixel-forge-header">
-        <span className="cv-pixel-forge-dot" />
-        <span className="cv-pixel-forge-title">PIXEL FORGE</span>
-        <span className="cv-pixel-forge-badge">Midjourney</span>
+  return (
+    <div className={nsShellClass('cv-pixel-forge', shellStatus)} style={{ '--node-accent': '#f97316' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <span className="ns-port-label ns-port-label--left">SUBJECT</span>
+      <Handle type="target" position={Position.Left} id="subject-in" className="ns-handle" />
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="pixel-forge" />
+        <div className="ns-id">
+          <span className="ns-title">Pixel Forge</span>
+          <span className="ns-desc">MIDJOURNEY PIXEL PROMPTS</span>
+        </div>
+        <div className="ns-cluster">
+          {prompts.length > 0 && <span className="ns-metric">{prompts.length} PROMPTS</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
+      <div className="ns-body">
       {/* Subject — upstream wins, freeform fallback */}
       {!upstreamSubject && (
         <textarea
@@ -10907,11 +11351,13 @@ function PixelForgeNode({ id }) {
       </div>
 
       {/* Generate */}
-      <button className="cv-btn cv-btn-pixel-forge"
-        disabled={!canGenerate}
-        onClick={(e) => { e.stopPropagation(); onPixelForgeGenerate(id, { subject: activeSubject, bitDepth, style, assetType, viewAngle, quality }); setExpanded(true); }}>
-        {prompts.length > 0 ? 'Regenerate 3 Variations' : 'Forge 3 Variations'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary"
+          disabled={!canGenerate}
+          onClick={(e) => { e.stopPropagation(); onPixelForgeGenerate(id, { subject: activeSubject, bitDepth, style, assetType, viewAngle, quality }); setExpanded(true); }}>
+          {prompts.length > 0 ? 'Regenerate 3 Variations' : 'Forge 3 Variations'}
+        </button>
+      </div>
 
       {/* Viewer */}
       {prompts.length > 0 && (
@@ -10935,8 +11381,10 @@ function PixelForgeNode({ id }) {
           </button>
         </div>
       )}
+      </div>
 
-      <Handle type="source" position={Position.Right} id="prompt-out" />
+      <span className="ns-port-label ns-port-label--right">PROMPT</span>
+      <Handle type="source" position={Position.Right} id="prompt-out" className="ns-handle" />
     </div>
   );
 }
@@ -11094,10 +11542,11 @@ function SpriteForgeNode({ id }) {
   }
 
   const result = nodeOutputs?.[id] || {};
-  const headerStatusColor = result.batchStatus === 'generating' ? '#e85d75'
-                          : result.batchStatus === 'done'       ? '#00FFFF'
-                          :                                        '#a0392e';
   const canForge = !!apiKey && assembled.length > 100;
+  const shellStatus = result.batchStatus === 'generating' ? 'running'
+                    : result.batchStatus === 'done'       ? 'done'
+                    : result.batchStatus === 'error'      ? 'error'
+                    : canForge                            ? 'ready' : 'idle';
 
   // One-shot mount-time restore from localStorage.
   useEffect(() => {
@@ -11188,17 +11637,30 @@ function SpriteForgeNode({ id }) {
   };
 
   return (
-    <div className="cv-node cv-sprite-forge" style={{ '--status-color': headerStatusColor, '--node-accent': '#a0392e' }}>
+    <div className={nsShellClass('cv-sprite-forge', shellStatus)} style={{ '--node-accent': '#a0392e' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="subject-in" style={{ top: '30%' }} />
-      <Handle type="target" position={Position.Left} id="chunks-in" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>SUBJECT</span>
+      <Handle type="target" position={Position.Left} id="subject-in" className="ns-handle" style={{ top: '30%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>CHUNKS</span>
+      <Handle type="target" position={Position.Left} id="chunks-in" className="ns-handle" style={{ top: '70%' }} />
 
-      <div className="cv-sf-header">
-        <span className="cv-sf-dot" />
-        <span className="cv-sf-title">SPRITE FORGE</span>
-        <span className="cv-sf-badge">16-gami</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="sprite-forge" />
+        <div className="ns-id">
+          <span className="ns-title">Sprite Forge</span>
+          <span className="ns-desc">3-MODE 16-GAMI BUILDER</span>
+        </div>
+        <div className="ns-cluster">
+          {(result.results?.length || 0) > 0 && (
+            <span className="ns-metric">
+              {result.results.filter(r => r.status === 'done').length}/{result.results.length} SLOTS
+            </span>
+          )}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
+      <div className="ns-body">
       <div className="cv-sf-tab-row">
         {Object.entries(SF_MODE_LABELS).map(([m, label]) => (
           <button key={m}
@@ -11406,11 +11868,13 @@ function SpriteForgeNode({ id }) {
                               || (result.queue   || []).length > 0;
         const generateLabel = inflightOrQueued ? '▶ Generate (+1 → queue)' : '▶ Generate';
         return (
-          <button className="cv-btn cv-btn-sprite-forge"
-            disabled={!canForge}
-            onClick={handleForge}>
-            {generateLabel}
-          </button>
+          <div className="ns-actions">
+            <button className="ns-btn ns-btn-primary"
+              disabled={!canForge}
+              onClick={handleForge}>
+              {generateLabel}
+            </button>
+          </div>
         );
       })()}
 
@@ -11467,17 +11931,22 @@ function SpriteForgeNode({ id }) {
         );
       })()}
 
-      <button className="cv-btn cv-btn-sm cv-sf-preview-btn"
-        onClick={(e) => { e.stopPropagation(); setShowPrompt(!showPrompt); }}>
-        {showPrompt ? 'Hide JSON Preview' : 'Preview JSON'}
-      </button>
+      <div className="ns-actions">
+        <button className="ns-btn"
+          onClick={(e) => { e.stopPropagation(); setShowPrompt(!showPrompt); }}>
+          {showPrompt ? 'Hide JSON Preview' : 'Preview JSON'}
+        </button>
+      </div>
 
       {showPrompt && (
         <pre className="cv-sf-prompt-box">{assembled}</pre>
       )}
+      </div>
 
-      <Handle type="source" position={Position.Right} id="prompt-out" style={{ top: '40%' }} />
-      <Handle type="source" position={Position.Right} id="image-out" style={{ top: '60%' }} />
+      <span className="ns-port-label ns-port-label--right" style={{ top: '40%' }}>PROMPT</span>
+      <Handle type="source" position={Position.Right} id="prompt-out" className="ns-handle" style={{ top: '40%' }} />
+      <span className="ns-port-label ns-port-label--right" style={{ top: '60%' }}>IMAGE</span>
+      <Handle type="source" position={Position.Right} id="image-out" className="ns-handle" style={{ top: '60%' }} />
     </div>
   );
 }
@@ -11496,6 +11965,7 @@ const PRD_LENSES = {
   PROBLEM: {
     label: 'Problem Lens',
     color: '#ef4444',
+    descriptor: 'PAIN + EVIDENCE',
     desc: 'Pain + evidence it hurts',
     scaffold:
       'CORE PAIN\n\n\nWHERE THE PAIN LIVES (specific stages)\n- \n\nCURRENT WORKAROUNDS (and why they fail)\n- \n\nSTAKES / COST OF FAILURE\n- \n\nTRIGGER MOMENTS (when pain peaks)\n- \n\nWHO FEELS THIS MOST\n- \n\nEVIDENCE THIS IS REAL\n- ',
@@ -11510,6 +11980,7 @@ const PRD_LENSES = {
   MARKET: {
     label: 'Market Lens',
     color: '#eab308',
+    descriptor: 'DEMAND + COMPETITION',
     desc: 'Sentiment, demand signals, competitive landscape',
     scaffold:
       'DEMAND SIGNALS\n- \n\nSENTIMENT (what people are saying / how they feel)\n- \n\nCOMPETITIVE LANDSCAPE\n- direct competitors:\n- adjacent solutions:\n- white space:\n\nPRICING / WTP signals\n- \n\nGROWTH / TIMING (why now)\n- ',
@@ -11524,6 +11995,7 @@ const PRD_LENSES = {
   USER: {
     label: 'User Lens',
     color: '#3b82f6',
+    descriptor: 'PERSONA + CONTEXT',
     desc: 'Who specifically experiences this and their context',
     scaffold:
       'WHO (specific persona, not abstract)\n- \n\nCONTEXT (where, when, with what tools)\n- \n\nBEHAVIOR (what they currently do)\n- \n\nVOCABULARY (their words, not yours)\n- \n\nJOBS-TO-BE-DONE\n- \n\nWHAT GOOD LOOKS LIKE TO THEM\n- ',
@@ -11538,6 +12010,7 @@ const PRD_LENSES = {
   VISION: {
     label: 'Vision Lens',
     color: '#a855f7',
+    descriptor: 'BIG IDEA + CORE BET',
     desc: 'Desired future state, the big idea',
     scaffold:
       'THE BIG IDEA (one sentence)\n\n\nDESIRED EXPERIENCE\n- \n\nCORE BET / TESTABLE HYPOTHESIS\n- \n\nWHY THIS, WHY NOW\n- \n\nTHE 10x MOMENT (what feels magic)\n- ',
@@ -11552,6 +12025,7 @@ const PRD_LENSES = {
   BUILD: {
     label: 'Build Lens',
     color: '#10b981',
+    descriptor: 'SPECS + CONSTRAINTS',
     desc: 'Functional specs and technical constraints',
     scaffold:
       'FUNCTIONAL REQUIREMENTS (P0)\n- \n\nP1 (next-up)\n- \n\nP2 (later)\n- \n\nTECHNICAL CONSTRAINTS\n- stack:\n- integrations:\n- performance / scale:\n\nDATA MODEL / KEY ENTITIES\n- \n\nDEPENDENCIES / EXTERNAL APIS\n- ',
@@ -11566,6 +12040,7 @@ const PRD_LENSES = {
   BOUNDARY: {
     label: 'Boundary Lens',
     color: '#f97316',
+    descriptor: 'NON-GOALS + RISKS',
     desc: 'Non-goals, risks, open questions',
     scaffold:
       'NON-GOALS (explicitly NOT building)\n- \n\nKNOWN RISKS\n- \n\nOPEN QUESTIONS\n- \n\nASSUMPTIONS WORTH CHECKING\n- \n\nWHAT WE WILL CUT IF TIME RUNS OUT\n- ',
@@ -11746,35 +12221,36 @@ function PRDLensNode({ id, data }) {
   const generating = mode === 'generating';
   const answeredCount = craftAnswers.filter((a) => a && a.trim().length > 0).length;
   const totalQuestions = (def.seedQuestions || []).length;
-  const dotColor = enhancing || generating
-    ? '#e85d75'
-    : crafting || filled
-      ? def.color
-      : '#555';
   const canEnhance = !enhancing && content.trim().length >= 30;
   const canGenerate = !generating && answeredCount > 0;
 
-  // Header badge text reflects the current mode.
-  const badgeText = enhancing
-    ? 'enhancing...'
-    : generating
-      ? 'crafting...'
-      : crafting
-        ? `crafting (${answeredCount}/${totalQuestions} answered)`
-        : content.length
-          ? `${content.length} ch`
-          : 'empty';
+  const shellStatus = enhancing || generating ? 'running' : filled ? 'ready' : 'idle';
+  // Header micro-metric reflects the current mode (craft progress / char count).
+  const metricText = crafting
+    ? `${answeredCount}/${totalQuestions} ANS`
+    : content.length
+      ? `${content.length} CH`
+      : '';
 
   return (
-    <div className="cv-node cv-prd-lens nowheel" style={{ '--status-color': dotColor, '--node-accent': def.color }}>
+    // Per-lens colors live in PRD_LENSES — the header bar varying by lens via
+    // --node-accent is sanctioned; the grammar itself is unchanged.
+    <div className={`${nsShellClass('cv-prd-lens', shellStatus)} nowheel`} style={{ '--node-accent': def.color }}>
       <NodeDeleteBtn nodeId={id} />
 
-      <div className="cv-prd-lens-header">
-        <div className="cv-prd-lens-dot" />
-        <span className="cv-prd-lens-title" style={{ color: def.color }}>{def.label}</span>
-        <span className="cv-prd-lens-badge">{badgeText}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="prd-lens" />
+        <div className="ns-id">
+          <span className="ns-title">{def.label}</span>
+          <span className="ns-desc">{def.descriptor}</span>
+        </div>
+        <div className="ns-cluster">
+          {metricText && <span className="ns-metric">{metricText}</span>}
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
+      <div className="ns-body">
       <div className="cv-prd-lens-desc">{def.desc}</div>
 
       {!crafting && (
@@ -11790,9 +12266,9 @@ function PRDLensNode({ id, data }) {
             disabled={enhancing}
           />
 
-          <div className="cv-prd-lens-aibtns">
+          <div className="ns-actions">
             <button
-              className="cv-prd-lens-btn-enhance"
+              className="ns-btn ns-btn-primary"
               onClick={(e) => { e.stopPropagation(); enhance(); }}
               disabled={!canEnhance}
               title={content.trim().length < 30 ? 'Write at least a sentence first — enhance sharpens what\'s there, not what\'s missing' : 'Sharpen this lens with Claude'}
@@ -11800,33 +12276,32 @@ function PRDLensNode({ id, data }) {
               {enhancing ? 'Sharpening...' : '✦ Enhance'}
             </button>
             <button
-              className="cv-prd-lens-btn-craft"
+              className="ns-btn"
               onClick={(e) => { e.stopPropagation(); startCraft(); }}
               disabled={enhancing || !def.seedQuestions || def.seedQuestions.length === 0}
               title="Start from guided questions when you don't know where to begin"
             >
               ✸ Craft
             </button>
+            {prevContent !== null && !enhancing && (
+              <button
+                className="ns-btn"
+                onClick={(e) => { e.stopPropagation(); undoEnhance(); }}
+                title="Restore the version before Enhance / Craft"
+              >
+                ↶ Undo
+              </button>
+            )}
           </div>
-
-          {prevContent !== null && !enhancing && (
-            <button
-              className="cv-prd-lens-btn-undo"
-              onClick={(e) => { e.stopPropagation(); undoEnhance(); }}
-              title="Restore the version before Enhance / Craft"
-            >
-              ↶ Undo
-            </button>
-          )}
 
           {enhanceError && (
             <div className="cv-prd-lens-error">{enhanceError}</div>
           )}
 
-          <div className="cv-prd-lens-actions">
-            <button className="cv-prd-lens-btn" onClick={(e) => { e.stopPropagation(); loadScaffold(); }}>Load scaffold</button>
-            <button className="cv-prd-lens-btn" onClick={(e) => { e.stopPropagation(); copy(); }} disabled={!content}>{copied ? 'Copied!' : 'Copy'}</button>
-            <button className="cv-prd-lens-btn cv-prd-lens-btn-danger" onClick={(e) => { e.stopPropagation(); clearAll(); }} disabled={!content}>Clear</button>
+          <div className="ns-actions">
+            <button className="ns-btn" onClick={(e) => { e.stopPropagation(); loadScaffold(); }}>Load scaffold</button>
+            <button className="ns-btn" onClick={(e) => { e.stopPropagation(); copy(); }} disabled={!content}>{copied ? 'Copied!' : 'Copy'}</button>
+            <button className="ns-btn cv-prd-lens-btn-danger" onClick={(e) => { e.stopPropagation(); clearAll(); }} disabled={!content}>Clear</button>
           </div>
         </>
       )}
@@ -11853,27 +12328,29 @@ function PRDLensNode({ id, data }) {
             <div className="cv-prd-lens-error">{craftError}</div>
           )}
 
-          <div className="cv-prd-lens-craft-actions">
+          <div className="ns-actions">
             <button
-              className="cv-prd-lens-btn"
-              onClick={(e) => { e.stopPropagation(); cancelCraft(); }}
-              disabled={generating}
-            >
-              Cancel
-            </button>
-            <button
-              className="cv-prd-lens-btn-craft"
+              className="ns-btn ns-btn-primary"
               onClick={(e) => { e.stopPropagation(); generateFromCraft(); }}
               disabled={!canGenerate}
               title={answeredCount === 0 ? 'Answer at least one question first' : 'Synthesize a lens draft from your answers'}
             >
               {generating ? 'Crafting...' : '✸ Generate from answers'}
             </button>
+            <button
+              className="ns-btn"
+              onClick={(e) => { e.stopPropagation(); cancelCraft(); }}
+              disabled={generating}
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}
+      </div>
 
-      <Handle type="source" position={Position.Right} id="lens-out" />
+      <span className="ns-port-label ns-port-label--right">LENS</span>
+      <Handle type="source" position={Position.Right} id="lens-out" className="ns-handle" />
     </div>
   );
 }
@@ -11904,13 +12381,20 @@ function PRDPromptCardNode({ id }) {
   const edited = content !== PRD_SYNTHESIS_PROMPT;
 
   return (
-    <div className="cv-node cv-prd-prompt nowheel" style={{ '--status-color': '#0ea5e9', '--node-accent': '#0ea5e9' }}>
+    <div className={`${nsShellClass('cv-prd-prompt', 'idle')} nowheel`} style={{ '--node-accent': '#0ea5e9' }}>
       <NodeDeleteBtn nodeId={id} />
-      <div className="cv-prd-prompt-header">
-        <div className="cv-prd-prompt-dot" />
-        <span className="cv-prd-prompt-title">PRD Synthesis Prompt</span>
-        <span className="cv-prd-prompt-badge">{edited ? 'edited' : 'default'}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="prd-prompt" />
+        <div className="ns-id">
+          <span className="ns-title">PRD Synthesis Prompt</span>
+          <span className="ns-desc">EDITABLE SYNTHESIS PROMPT</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{edited ? 'EDITED' : 'DEFAULT'}</span>
+          <NsPill status="idle" />
+        </div>
       </div>
+      <div className="ns-body">
       <div className="cv-prd-prompt-desc">
         Wire into PRD Chat to feed it. Edit to engineer your own.
       </div>
@@ -11922,15 +12406,17 @@ function PRDPromptCardNode({ id }) {
         onMouseDown={(e) => e.stopPropagation()}
         spellCheck={false}
       />
-      <div className="cv-prd-prompt-actions">
-        <button className="cv-prd-prompt-btn" onClick={(e) => { e.stopPropagation(); copy(); }}>
+      <div className="ns-actions">
+        <button className="ns-btn ns-btn-primary" onClick={(e) => { e.stopPropagation(); copy(); }}>
           {copied ? 'Copied!' : 'Copy prompt'}
         </button>
-        <button className="cv-prd-prompt-btn cv-prd-prompt-btn-ghost" onClick={(e) => { e.stopPropagation(); reset(); }} disabled={!edited}>
+        <button className="ns-btn" onClick={(e) => { e.stopPropagation(); reset(); }} disabled={!edited}>
           Reset
         </button>
       </div>
-      <Handle type="source" position={Position.Right} id="prompt-out" />
+      </div>
+      <span className="ns-port-label ns-port-label--right">PROMPT</span>
+      <Handle type="source" position={Position.Right} id="prompt-out" className="ns-handle" />
     </div>
   );
 }
@@ -12017,26 +12503,34 @@ function PRDChatNode({ id }) {
     setTimeout(() => setCopied(false), 1500);
   };
 
-  const statusColors = { idle: '#555', generating: '#e85d75', done: '#00FFFF', error: '#e74c3c' };
-  const statusLabels = {
-    idle: 'Wire lenses + pick a model',
-    generating: `Generating PRD (${elapsed}s)`,
-    done: 'PRD ready',
-    error: errMsg || 'Failed',
-  };
+  const shellStatus = status === 'generating' ? 'running'
+    : status === 'done' ? 'done'
+    : status === 'error' ? 'error'
+    : canGenerate ? 'ready' : 'idle';
 
   return (
-    <div className="cv-node cv-prd-chat nowheel" style={{ '--status-color': statusColors[status], '--node-accent': '#f59e0b' }}>
+    <div className={`${nsShellClass('cv-prd-chat', shellStatus)} nowheel`} style={{ '--node-accent': '#f59e0b' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="lens-pool" style={{ top: '35%' }} />
-      <Handle type="target" position={Position.Left} id="prompt-in" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '35%' }}>LENSES</span>
+      <Handle type="target" position={Position.Left} id="lens-pool" className="ns-handle" style={{ top: '35%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>PROMPT</span>
+      <Handle type="target" position={Position.Left} id="prompt-in" className="ns-handle" style={{ top: '70%' }} />
 
-      <div className="cv-prd-chat-header">
-        <div className="cv-prd-chat-dot" />
-        <span className="cv-prd-chat-title">PRD Chat</span>
-        <span className="cv-prd-chat-badge">{statusLabels[status]}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="prd-chat" />
+        <div className="ns-id">
+          <span className="ns-title">PRD Chat</span>
+          <span className="ns-desc">LENSES → MODEL → PRD</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">
+            {status === 'generating' ? `${elapsed}S` : `${filledLensCount}/6 LENSES`}
+          </span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
+      <div className="ns-body">
       {wiredPrompt && (
         <div className="cv-prd-chat-prompt-bar">
           <span className="cv-prd-chat-prompt-tag">📝 custom prompt wired</span>
@@ -12116,20 +12610,22 @@ function PRDChatNode({ id }) {
         </div>
       </div>
 
-      <button
-        className="cv-prd-chat-generate"
-        onClick={(e) => { e.stopPropagation(); generate(); }}
-        disabled={!canGenerate}
-        title={!hasKey ? 'Add an API key for the selected provider' : filledLensCount === 0 ? 'Wire at least one filled lens' : ''}
-      >
-        {status === 'generating' ? 'Generating...' : 'Generate PRD'}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn ns-btn-primary"
+          onClick={(e) => { e.stopPropagation(); generate(); }}
+          disabled={!canGenerate}
+          title={!hasKey ? 'Add an API key for the selected provider' : filledLensCount === 0 ? 'Wire at least one filled lens' : ''}
+        >
+          {status === 'generating' ? 'Generating...' : 'Generate PRD'}
+        </button>
+      </div>
 
       {prdText && (
         <div className="cv-prd-chat-output">
           <div className="cv-prd-chat-output-head">
             <span>PRD output</span>
-            <button className="cv-prd-chat-output-copy" onClick={(e) => { e.stopPropagation(); copyPrd(); }}>
+            <button className="ns-btn" style={{ flex: '0 0 auto' }} onClick={(e) => { e.stopPropagation(); copyPrd(); }}>
               {copied ? 'Copied!' : 'Copy'}
             </button>
           </div>
@@ -12140,8 +12636,10 @@ function PRDChatNode({ id }) {
       {errMsg && status === 'error' && (
         <div className="cv-prd-chat-error">{errMsg}</div>
       )}
+      </div>
 
-      <Handle type="source" position={Position.Right} id="prd-out" />
+      <span className="ns-port-label ns-port-label--right">PRD</span>
+      <Handle type="source" position={Position.Right} id="prd-out" className="ns-handle" />
     </div>
   );
 }
@@ -12202,30 +12700,23 @@ function PRDDesignSourceNode({ id }) {
   const tone = parsed?.tone || '';
   const name = parsed?.name || '';
 
+  const shellStatus = parseError ? 'error' : 'ready';
+
   return (
-    <div className="cv-node nowheel" style={{
-      '--status-color': '#ec4899',
-      '--node-accent': '#ec4899',
-      width: 360,
-      background: 'var(--bg-panel)',
-      border: '1.5px solid #ec4899',
-      borderRadius: 12,
-      padding: 14,
-    }}>
-      <Handle type="source" position={Position.Right} id="design-out" />
-
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ec4899', boxShadow: '0 0 8px #ec4899' }} />
-        <span style={{ fontWeight: 700, color: '#ec4899', flex: 1 }}>Design Source</span>
-        <span style={{ fontSize: 10, color: 'var(--text-muted, #888)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-          {parseError ? 'invalid' : (name || 'unnamed')}
-        </span>
-      </div>
-      <div style={{ fontSize: 11, color: 'var(--text-muted, #888)', marginBottom: 10 }}>
-        JSON tokens — the PRD's aesthetic compass
+    <div className={`${nsShellClass('cv-prd-design', shellStatus)} nowheel`} style={{ '--node-accent': '#ec4899' }}>
+      <div className="ns-header">
+        <NodeIcon type="prd-design" />
+        <div className="ns-id">
+          <span className="ns-title">Design Source</span>
+          <span className="ns-desc">AESTHETIC COMPASS TOKENS</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{(parseError ? 'invalid' : (name || 'unnamed')).toUpperCase()}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
+      <div className="ns-body">
       {/* JSON textarea */}
       <textarea
         className="nodrag"
@@ -12249,7 +12740,7 @@ function PRDDesignSourceNode({ id }) {
         }}
       />
       {parseError && (
-        <div style={{ marginTop: 6, fontSize: 10, color: '#ef4444', fontFamily: 'monospace' }}>
+        <div style={{ fontSize: 10, color: '#ef4444', fontFamily: 'monospace' }}>
           {parseError}
         </div>
       )}
@@ -12257,7 +12748,6 @@ function PRDDesignSourceNode({ id }) {
       {/* Live preview */}
       {parsed && (
         <div style={{
-          marginTop: 10,
           padding: 10,
           background: palette.bg || '#0a0a0f',
           color: palette.fg || '#e8e8e8',
@@ -12294,25 +12784,18 @@ function PRDDesignSourceNode({ id }) {
       )}
 
       {/* Actions */}
-      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+      <div className="ns-actions">
         <button
-          className="nodrag"
+          className="ns-btn nodrag"
           onClick={(e) => { e.stopPropagation(); loadDefault(); }}
-          style={{
-            flex: 1,
-            padding: '6px 10px',
-            background: 'rgba(236, 72, 153, 0.15)',
-            color: '#ec4899',
-            border: '1px solid rgba(236, 72, 153, 0.45)',
-            borderRadius: 5,
-            fontSize: 11,
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
         >
           Load Skyframe default
         </button>
       </div>
+      </div>
+
+      <span className="ns-port-label ns-port-label--right">DESIGN</span>
+      <Handle type="source" position={Position.Right} id="design-out" className="ns-handle" />
     </div>
   );
 }
@@ -12519,29 +13002,31 @@ function PRDRenderNode({ id }) {
     setTimeout(() => { try { w.print(); } catch (_) {} }, 300);
   };
 
-  return (
-    <div className="cv-node nowheel" style={{
-      '--status-color': '#22c55e',
-      '--node-accent': '#22c55e',
-      width: 420,
-      background: 'var(--bg-panel)',
-      border: '1.5px solid #22c55e',
-      borderRadius: 12,
-      padding: 14,
-    }}>
-      <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="prd-in" style={{ top: '32%' }} />
-      <Handle type="target" position={Position.Left} id="design-in" style={{ top: '68%' }} />
+  const inputCount = (prdText ? 1 : 0) + (design ? 1 : 0);
+  const shellStatus = ready ? 'ready' : 'idle';
 
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 8px #22c55e' }} />
-        <span style={{ fontWeight: 700, color: '#22c55e', flex: 1 }}>PRD Render</span>
-        <span style={{ fontSize: 10, color: 'var(--text-muted, #888)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-          {ready ? 'ready' : !prdText && !design ? 'no inputs' : !prdText ? 'wire PRD' : 'wire design'}
-        </span>
+  return (
+    <div className={`${nsShellClass('cv-prd-render', shellStatus)} nowheel`} style={{ '--node-accent': '#22c55e' }}>
+      <NodeDeleteBtn nodeId={id} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '32%' }}>PRD</span>
+      <Handle type="target" position={Position.Left} id="prd-in" className="ns-handle" style={{ top: '32%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '68%' }}>DESIGN</span>
+      <Handle type="target" position={Position.Left} id="design-in" className="ns-handle" style={{ top: '68%' }} />
+
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="prd-render" />
+        <div className="ns-id">
+          <span className="ns-title">PRD Render</span>
+          <span className="ns-desc">BRANDED PRD PREVIEW</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{inputCount}/2 INPUTS</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
-      <div style={{ fontSize: 11, color: 'var(--text-muted, #888)', marginBottom: 10 }}>
+
+      <div className="ns-body">
+      <div style={{ fontSize: 11, color: 'var(--text-muted, #888)' }}>
         Branded preview — wire <span style={{ color: '#f59e0b' }}>PRD Chat → prd-in</span> + <span style={{ color: '#ec4899' }}>Design Source → design-in</span>
       </div>
 
@@ -12571,43 +13056,22 @@ function PRDRenderNode({ id }) {
       </div>
 
       {/* Actions */}
-      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+      <div className="ns-actions">
         <button
-          className="nodrag"
+          className="ns-btn ns-btn-primary nodrag"
           onClick={(e) => { e.stopPropagation(); downloadHtml(); }}
           disabled={!ready}
-          style={{
-            flex: 1,
-            padding: '6px 10px',
-            background: ready ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255,255,255,0.04)',
-            color: ready ? '#22c55e' : '#666',
-            border: `1px solid ${ready ? 'rgba(34, 197, 94, 0.45)' : 'rgba(255,255,255,0.1)'}`,
-            borderRadius: 5,
-            fontSize: 11,
-            fontWeight: 600,
-            cursor: ready ? 'pointer' : 'not-allowed',
-          }}
         >
           Download .html
         </button>
         <button
-          className="nodrag"
+          className="ns-btn nodrag"
           onClick={(e) => { e.stopPropagation(); printPdf(); }}
           disabled={!ready}
-          style={{
-            flex: 1,
-            padding: '6px 10px',
-            background: ready ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255,255,255,0.04)',
-            color: ready ? '#22c55e' : '#666',
-            border: `1px solid ${ready ? 'rgba(34, 197, 94, 0.45)' : 'rgba(255,255,255,0.1)'}`,
-            borderRadius: 5,
-            fontSize: 11,
-            fontWeight: 600,
-            cursor: ready ? 'pointer' : 'not-allowed',
-          }}
         >
           Print → PDF
         </button>
+      </div>
       </div>
     </div>
   );
@@ -12686,22 +13150,30 @@ function PopBeatsNode({ id }) {
     setTimeout(() => setCopied(false), 1500);
   };
 
-  const dotColor = status === 'rendering' ? '#e85d75'
-    : outputUrl ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : canGenerate ? '#a3e635' : '#555';
+  const shellStatus = status === 'rendering' ? 'running'
+    : outputUrl ? 'done'
+    : status === 'error' ? 'error'
+    : canGenerate ? 'ready' : 'idle';
 
   return (
-    <div className="cv-node cv-pop-beats nowheel" style={{ '--status-color': dotColor, '--node-accent': '#a3e635' }}>
+    <div className={`${nsShellClass('cv-pop-beats', shellStatus)} nowheel`} style={{ '--node-accent': '#a3e635' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="video-in" />
+      <span className="ns-port-label ns-port-label--left">VIDEO</span>
+      <Handle type="target" position={Position.Left} id="video-in" className="ns-handle" />
 
-      <div className="cv-pop-beats-header">
-        <div className="cv-pop-beats-dot" />
-        <span className="cv-pop-beats-title">Pop Beats</span>
-        <span className="cv-pop-beats-badge">{pops.length} pop{pops.length === 1 ? '' : 's'}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="pop-beats" />
+        <div className="ns-id">
+          <span className="ns-title">Pop Beats</span>
+          <span className="ns-desc">POP SFX AT TIMESTAMPS</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{pops.length} POP{pops.length === 1 ? '' : 'S'}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
+      <div className="ns-body">
       <div className="cv-pop-beats-input-row">
         <span className={`cv-pop-beats-input-dot ${upstreamVideoUrl ? 'active' : ''}`} />
         <span>{upstreamVideoUrl ? 'video wired' : 'wire a video into the left handle'}</span>
@@ -12719,11 +13191,11 @@ function PopBeatsNode({ id }) {
       />
 
       <label className="cv-pop-beats-label">Sound</label>
-      <div className="cv-pop-beats-sounds">
+      <div className="ns-actions">
         {POP_SOUNDS.map(s => (
           <button
             key={s.id}
-            className={`cv-pop-beats-sound ${sound === s.id ? 'active' : ''}`}
+            className={`ns-btn ${sound === s.id ? 'is-on' : ''}`}
             onClick={(e) => { e.stopPropagation(); setSound(s.id); }}
             title={s.desc}
           >
@@ -12743,21 +13215,23 @@ function PopBeatsNode({ id }) {
         onMouseDown={(e) => e.stopPropagation()}
       />
 
-      <button
-        className="cv-pop-beats-generate"
-        onClick={(e) => { e.stopPropagation(); generate(); }}
-        disabled={!canGenerate}
-        title={!upstreamVideoUrl ? 'Wire a video into the left handle' : pops.length === 0 ? 'Enter at least one timestamp' : ''}
-      >
-        {status === 'rendering' ? 'Injecting pops...' : outputUrl ? 'Re-render' : 'Inject pops'}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn ns-btn-primary"
+          onClick={(e) => { e.stopPropagation(); generate(); }}
+          disabled={!canGenerate}
+          title={!upstreamVideoUrl ? 'Wire a video into the left handle' : pops.length === 0 ? 'Enter at least one timestamp' : ''}
+        >
+          {status === 'rendering' ? 'Injecting pops...' : outputUrl ? 'Re-render' : 'Inject pops'}
+        </button>
+      </div>
 
       {outputUrl && (
         <div className="cv-pop-beats-output">
           <video src={`http://localhost:3001${outputUrl}`} controls className="cv-pop-beats-video" />
           <div className="cv-pop-beats-output-row">
             <span className="cv-pop-beats-output-meta">{popCount} pops applied</span>
-            <button className="cv-pop-beats-copy" onClick={(e) => { e.stopPropagation(); copyUrl(); }}>
+            <button className="ns-btn" style={{ flex: '0 0 auto' }} onClick={(e) => { e.stopPropagation(); copyUrl(); }}>
               {copied ? 'Copied!' : 'Copy URL'}
             </button>
           </div>
@@ -12767,8 +13241,10 @@ function PopBeatsNode({ id }) {
       {errMsg && status === 'error' && (
         <div className="cv-pop-beats-error">{errMsg}</div>
       )}
+      </div>
 
-      <Handle type="source" position={Position.Right} id="popped-out" />
+      <span className="ns-port-label ns-port-label--right">POPPED</span>
+      <Handle type="source" position={Position.Right} id="popped-out" className="ns-handle" />
     </div>
   );
 }
@@ -12852,23 +13328,32 @@ function StackedVideoNode({ id }) {
     setTimeout(() => setCopied(false), 1500);
   };
 
-  const dotColor = status === 'rendering' ? '#e85d75'
-    : outputUrl ? '#00FFFF'
-    : status === 'error' ? '#e74c3c'
-    : canGenerate ? '#fb7185' : '#555';
+  const shellStatus = status === 'rendering' ? 'running'
+    : outputUrl ? 'done'
+    : status === 'error' ? 'error'
+    : canGenerate ? 'ready' : 'idle';
 
   return (
-    <div className="cv-node cv-stack-video nowheel" style={{ '--status-color': dotColor, '--node-accent': '#fb7185' }}>
+    <div className={`${nsShellClass('cv-stack-video', shellStatus)} nowheel`} style={{ '--node-accent': '#fb7185' }}>
       <NodeDeleteBtn nodeId={id} />
-      <Handle type="target" position={Position.Left} id="top-in" style={{ top: '30%' }} />
-      <Handle type="target" position={Position.Left} id="bottom-in" style={{ top: '70%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '30%' }}>TOP</span>
+      <Handle type="target" position={Position.Left} id="top-in" className="ns-handle" style={{ top: '30%' }} />
+      <span className="ns-port-label ns-port-label--left" style={{ top: '70%' }}>BOTTOM</span>
+      <Handle type="target" position={Position.Left} id="bottom-in" className="ns-handle" style={{ top: '70%' }} />
 
-      <div className="cv-stack-video-header">
-        <div className="cv-stack-video-dot" />
-        <span className="cv-stack-video-title">Stacked Video</span>
-        <span className="cv-stack-video-badge">{orientation === 'vertical' ? 'vstack' : 'hstack'}</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="stack-video" />
+        <div className="ns-id">
+          <span className="ns-title">Stacked Video</span>
+          <span className="ns-desc">VSTACK / HSTACK COMPOSER</span>
+        </div>
+        <div className="ns-cluster">
+          <span className="ns-metric">{orientation === 'vertical' ? 'VSTACK' : 'HSTACK'}</span>
+          <NsPill status={shellStatus} />
+        </div>
       </div>
 
+      <div className="ns-body">
       <div className="cv-stack-video-inputs">
         <div className="cv-stack-video-input-row">
           <span className={`cv-stack-video-input-dot ${topUrl ? 'active' : ''}`} />
@@ -12881,13 +13366,13 @@ function StackedVideoNode({ id }) {
       </div>
 
       <label className="cv-stack-video-label">Orientation</label>
-      <div className="cv-stack-video-buttons">
+      <div className="ns-actions">
         <button
-          className={`cv-stack-video-btn ${orientation === 'vertical' ? 'active' : ''}`}
+          className={`ns-btn ${orientation === 'vertical' ? 'is-on' : ''}`}
           onClick={(e) => { e.stopPropagation(); setOrientation('vertical'); }}
         >Vertical (top + bottom)</button>
         <button
-          className={`cv-stack-video-btn ${orientation === 'horizontal' ? 'active' : ''}`}
+          className={`ns-btn ${orientation === 'horizontal' ? 'is-on' : ''}`}
           onClick={(e) => { e.stopPropagation(); setOrientation('horizontal'); }}
         >Horizontal (left + right)</button>
       </div>
@@ -12906,14 +13391,14 @@ function StackedVideoNode({ id }) {
       </select>
 
       <label className="cv-stack-video-label">Fit</label>
-      <div className="cv-stack-video-buttons">
+      <div className="ns-actions">
         <button
-          className={`cv-stack-video-btn ${fit === 'contain' ? 'active' : ''}`}
+          className={`ns-btn ${fit === 'contain' ? 'is-on' : ''}`}
           onClick={(e) => { e.stopPropagation(); setFit('contain'); }}
           title="Letterbox — preserves full source, may show bars"
         >Contain (letterbox)</button>
         <button
-          className={`cv-stack-video-btn ${fit === 'cover' ? 'active' : ''}`}
+          className={`ns-btn ${fit === 'cover' ? 'is-on' : ''}`}
           onClick={(e) => { e.stopPropagation(); setFit('cover'); }}
           title="Crop to fill — no bars, edges may be lost"
         >Cover (crop)</button>
@@ -12946,21 +13431,23 @@ function StackedVideoNode({ id }) {
         <option value="hold-last">Hold last frame (P1 — degrades to shortest in v1)</option>
       </select>
 
-      <button
-        className="cv-stack-video-generate"
-        onClick={(e) => { e.stopPropagation(); generate(); }}
-        disabled={!canGenerate}
-        title={!topUrl || !bottomUrl ? 'Wire both video inputs' : ''}
-      >
-        {status === 'rendering' ? 'Stacking...' : outputUrl ? 'Re-stack' : 'Stack videos'}
-      </button>
+      <div className="ns-actions">
+        <button
+          className="ns-btn ns-btn-primary"
+          onClick={(e) => { e.stopPropagation(); generate(); }}
+          disabled={!canGenerate}
+          title={!topUrl || !bottomUrl ? 'Wire both video inputs' : ''}
+        >
+          {status === 'rendering' ? 'Stacking...' : outputUrl ? 'Re-stack' : 'Stack videos'}
+        </button>
+      </div>
 
       {outputUrl && (
         <div className="cv-stack-video-output">
           <video src={`http://localhost:3001${outputUrl}`} controls className="cv-stack-video-preview" />
           <div className="cv-stack-video-output-row">
             <span className="cv-stack-video-output-meta">{resolution.label}</span>
-            <button className="cv-stack-video-copy" onClick={(e) => { e.stopPropagation(); copyUrl(); }}>
+            <button className="ns-btn" style={{ flex: '0 0 auto' }} onClick={(e) => { e.stopPropagation(); copyUrl(); }}>
               {copied ? 'Copied!' : 'Copy URL'}
             </button>
           </div>
@@ -12970,8 +13457,10 @@ function StackedVideoNode({ id }) {
       {errMsg && status === 'error' && (
         <div className="cv-stack-video-error">{errMsg}</div>
       )}
+      </div>
 
-      <Handle type="source" position={Position.Right} id="stacked-out" />
+      <span className="ns-port-label ns-port-label--right">STACKED</span>
+      <Handle type="source" position={Position.Right} id="stacked-out" className="ns-handle" />
     </div>
   );
 }
@@ -16298,7 +16787,16 @@ Output ONLY the lens content. Nothing before, nothing after.`;
     <CanvasCtx.Provider value={ctx}>
       <div style={{ width: '100%', height: 'calc(100vh - 50px)', position: 'relative', display: 'flex' }}>
         <NodePalette collapsed={paletteCollapsed} onToggle={() => setPaletteCollapsed(!paletteCollapsed)} extraItems={characterPaletteItems} onResetCanvas={onResetCanvas} />
-        <div style={{ flex: 1, position: 'relative' }}>
+        <div className="cv-stage" style={{ flex: 1, position: 'relative' }}>
+          {/* Layer 0 — ambient aurora. Fixed to the viewport (never pans with the
+              graph): reads as stage lighting, not scenery. Transform-only blobs =
+              compositor-only cost. Hidden on retro themes, frozen under
+              prefers-reduced-motion (CanvasView.css). */}
+          <div className="cv-ambient" aria-hidden="true">
+            <div className="cv-ambient-blob cv-ambient-gold" />
+            <div className="cv-ambient-blob cv-ambient-cyan" />
+            <div className="cv-ambient-blob cv-ambient-violet" />
+          </div>
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -16316,8 +16814,10 @@ Output ONLY the lens content. Nothing before, nothing after.`;
             proOptions={{ hideAttribution: true }}
           >
             <Background color="#343442" gap={20} size={1.4} />
-            <Controls />
-            <MiniMap nodeColor={() => '#444'} maskColor="rgba(10,10,15,0.85)" />
+            {/* className is load-bearing: the .cv-controls / .cv-minimap chrome
+                rules in CanvasView.css only bind once these are passed. */}
+            <Controls className="cv-controls" />
+            <MiniMap className="cv-minimap" bgColor="rgba(10,10,15,.92)" nodeColor={(n) => NODE_ACCENT_COLORS[n.type] || '#444'} maskColor="rgba(10,10,15,.6)" />
             <ReviewBar />
             <Panel position="top-center" className="cv-recipe-picker">
               <select

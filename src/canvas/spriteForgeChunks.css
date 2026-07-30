@@ -1,0 +1,17 @@
+/* src/canvas/spriteForgeChunks.css — SF-chunk deltas on top of the shared
+   node chrome (chrome/nodeChrome.css). Everything structural comes from the
+   .ns grammar; only chunk-specific trims live here. The old .cv-sf-chunk /
+   .cv-sf-chunk-header / -title / -badge / -body rules in CanvasView.css are
+   orphaned by this conversion and were harvested in the same wave. */
+
+/* Sizing previously carried by CanvasView.css .cv-sf-chunk — kept here so
+   that rule could be harvested whole. */
+.cv-node.ns.cv-sf-chunk { width: 320px; }
+
+/* All 9 chunks share the sprite-forge icon — rendered muted so the parent
+   Sprite Forge node stays the loud one in the lane (nodeIcons.js). */
+.cv-sf-chunk .ns-icon { opacity: 0.55; }
+
+/* Compact ghost (band-row remove x): hugs its glyph instead of taking the
+   flex-grow .ns-btn default, so it never starves the band inputs. */
+.cv-sf-chunk .sf-compact { flex: 0 0 auto; }

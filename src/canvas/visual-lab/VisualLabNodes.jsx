@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Handle, Position } from '@xyflow/react';
 import { CanvasCtx } from '../CanvasView.jsx';
+import { NodeIcon } from '../chrome/NodeShell.jsx';
 import { createVisualStage } from '../../lib/visual-lab/createVisualStage.js';
 import { interpolateCubeFlameParams } from '../../lib/visual-lab/presets/cubeFlame.js';
 import {
@@ -53,7 +54,7 @@ function DeleteButton({ nodeId }) {
   return (
     <button
       type="button"
-      className="cv-vlab-delete nodrag"
+      className="cv-delete-btn nodrag"
       onPointerDown={stopGraphGesture}
       onClick={(e) => {
         e.stopPropagation();
@@ -197,16 +198,16 @@ export function VisualControlsNode({ id, data }) {
 
   return (
     <div
-      className="cv-node cv-vlab-node cv-vlab-controls"
-      style={{ '--vlab-accent': CONTROL_ACCENT }}
+      className="cv-node ns cv-vlab-node cv-vlab-controls"
+      style={{ '--node-accent': CONTROL_ACCENT }}
       onPointerUpCapture={flushPending}
     >
       <DeleteButton nodeId={id} />
-      <div className="cv-vlab-node-header">
-        <span className="cv-vlab-header-glyph">⌁</span>
-        <div>
-          <strong>Field Controls</strong>
-          <span>LIVE PARAMETER BUS</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="visual-controls" />
+        <div className="ns-id">
+          <strong className="ns-title">Field Controls</strong>
+          <span className="ns-desc">LIVE PARAMETER BUS</span>
         </div>
         <i className="cv-vlab-live-dot" title="Publishes live settings" />
       </div>
@@ -271,8 +272,8 @@ export function VisualControlsNode({ id, data }) {
         Reset instrument
       </button>
 
-      <div className="cv-vlab-port-label cv-vlab-port-label-right">PARAMS</div>
-      <Handle type="source" position={Position.Right} id="params-out" className="cv-vlab-handle cv-vlab-handle-control" />
+      <div className="ns-port-label ns-port-label--right">PARAMS</div>
+      <Handle type="source" position={Position.Right} id="params-out" className="ns-handle" />
     </div>
   );
 }
@@ -419,20 +420,20 @@ export function VisualFieldNode({ id, data }) {
   const status = stageError ? 'FALLBACK' : resolved.connected ? 'WIRED' : playing ? 'LIVE' : 'PAUSED';
 
   return (
-    <div className="cv-node cv-vlab-node cv-vlab-field" style={{ '--vlab-accent': FIELD_ACCENT }}>
+    <div className="cv-node ns cv-vlab-node cv-vlab-field" style={{ '--node-accent': FIELD_ACCENT }}>
       <DeleteButton nodeId={id} />
-      <Handle type="target" position={Position.Left} id="params-in" className="cv-vlab-handle cv-vlab-handle-field-in" />
-      <div className="cv-vlab-port-label cv-vlab-port-label-left">PARAMS</div>
+      <Handle type="target" position={Position.Left} id="params-in" className="ns-handle" />
+      <div className="ns-port-label ns-port-label--left">PARAMS</div>
 
-      <div className="cv-vlab-node-header cv-vlab-field-header">
-        <span className="cv-vlab-header-glyph cv-vlab-cube-glyph">◇</span>
-        <div>
-          <strong>Cube Flame Field</strong>
-          <span>HOLOGRAPHIC INSTANCED FIELD</span>
+      <div className="ns-header">
+        <NodeIcon type="visual-field" />
+        <div className="ns-id">
+          <strong className="ns-title">Cube Flame Field</strong>
+          <span className="ns-desc">HOLOGRAPHIC INSTANCED FIELD</span>
         </div>
-        <div className="cv-vlab-status-cluster">
-          {stats.fps > 0 && <span className="cv-vlab-fps">{Math.round(stats.fps)} FPS</span>}
-          <span className={`cv-vlab-status is-${status.toLowerCase()}`}>{status}</span>
+        <div className="ns-cluster">
+          {stats.fps > 0 && <span className="ns-metric">{Math.round(stats.fps)} FPS</span>}
+          <span className={`ns-pill is-${status.toLowerCase()}`}>{status}</span>
         </div>
       </div>
 
@@ -488,8 +489,8 @@ export function VisualFieldNode({ id, data }) {
         <strong>{resolved.params.post.dither.enabled ? `${resolved.params.post.dither.mode.toUpperCase()} DITHER` : 'CLEAN OUTPUT'}</strong>
       </div>
 
-      <div className="cv-vlab-port-label cv-vlab-port-label-right">SCENE</div>
-      <Handle type="source" position={Position.Right} id="scene-out" className="cv-vlab-handle cv-vlab-handle-field-out" />
+      <div className="ns-port-label ns-port-label--right">SCENE</div>
+      <Handle type="source" position={Position.Right} id="scene-out" className="ns-handle" />
     </div>
   );
 }
@@ -618,18 +619,18 @@ export function VisualBakeNode({ id, data }) {
   };
 
   return (
-    <div className="cv-node cv-vlab-node cv-vlab-bake" style={{ '--vlab-accent': BAKE_ACCENT }}>
+    <div className="cv-node ns cv-vlab-node cv-vlab-bake" style={{ '--node-accent': BAKE_ACCENT }}>
       <DeleteButton nodeId={id} />
-      <Handle type="target" position={Position.Left} id="scene-in" className="cv-vlab-handle cv-vlab-handle-bake-in" />
-      <div className="cv-vlab-port-label cv-vlab-port-label-left">SCENE</div>
+      <Handle type="target" position={Position.Left} id="scene-in" className="ns-handle" />
+      <div className="ns-port-label ns-port-label--left">SCENE</div>
 
-      <div className="cv-vlab-node-header">
-        <span className="cv-vlab-header-glyph">▧</span>
-        <div>
-          <strong>Visual Bake</strong>
-          <span>DETERMINISTIC RECORDER</span>
+      <div className="ns-header ns-header--deletable">
+        <NodeIcon type="visual-bake" />
+        <div className="ns-id">
+          <strong className="ns-title">Visual Bake</strong>
+          <span className="ns-desc">DETERMINISTIC RECORDER</span>
         </div>
-        <span className={`cv-vlab-status is-${status}`}>{status.toUpperCase()}</span>
+        <span className={`ns-pill is-${status}`}>{status.toUpperCase()}</span>
       </div>
 
       <div className={`cv-vlab-bake-source ${resolvedScene.scene ? 'is-ready' : ''}`}>
@@ -702,8 +703,8 @@ export function VisualBakeNode({ id, data }) {
         </div>
       )}
 
-      <div className="cv-vlab-port-label cv-vlab-port-label-right">ASSET</div>
-      <Handle type="source" position={Position.Right} id="sequence-out" className="cv-vlab-handle cv-vlab-handle-bake-out" />
+      <div className="ns-port-label ns-port-label--right">ASSET</div>
+      <Handle type="source" position={Position.Right} id="sequence-out" className="ns-handle" />
     </div>
   );
 }

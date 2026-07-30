@@ -50,6 +50,11 @@
      THIRD-PARTY-NOTICES.md before swapping it for anything else. */
   --font-brand: 'Silkscreen', 'Space Mono', ui-monospace, monospace;
 
+  /* Motion easing for chrome transitions and the node spawn-in (see
+     canvas/chrome/nodeChrome.css). Decelerating curve — fast out of the gate,
+     long settle, so a 150ms move still reads as deliberate. */
+  --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
+
   font: 14px/1.5 var(--sans);
   color: var(--text);
   background: var(--bg);

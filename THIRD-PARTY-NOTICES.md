@@ -32,8 +32,8 @@ registry and the `--font-brand` token are the only two seams.
 ### Space Mono (monospace)
 
 - **Files:** `public/fonts/SpaceMono-Regular.ttf`, `public/fonts/SpaceMono-Bold.ttf`
-- **License:** SIL Open Font License, Version 1.1
-- **Copyright:** Colophon Foundry
+- **License:** SIL Open Font License, Version 1.1 — `public/fonts/licenses/SpaceMono-OFL.txt`
+- **Copyright:** 2016 The Space Mono Project Authors — https://github.com/googlefonts/spacemono
 
 ### Pixelarticons (icon set)
 

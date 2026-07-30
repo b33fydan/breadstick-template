@@ -87,3 +87,33 @@
 /* Sidebar / cards */
 [data-theme="win95"] .cv-palette-item,
 [data-theme="win95"] .cv-card { border-radius: 0 !important; }
+
+/* ── HUD strip (facelift P4) ──
+   The Modern chrome pills (recipe select / API pill) are dark panels with
+   gold-mixed borders — with --gold remapped to navy they render dark-on-dark
+   here. Restyle them as Win95 toolbar controls: beveled gray surfaces, white
+   sunken fields. !important beats the base hover states. */
+[data-theme="win95"] .cv-api-toggle {
+  border-radius: 0 !important;
+  border: 2px solid #000 !important;
+  background: #c0c0c0 !important;
+  box-shadow: inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080;
+  color: #000 !important;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-theme="win95"] .cv-recipe-select {
+  border-radius: 0 !important;
+  border: 2px solid #000 !important;
+  background: #fff !important;
+  color: #000 !important;
+  box-shadow: inset 1px 1px 0 #808080, inset -1px -1px 0 #dfdfdf;
+  font-family: var(--sans);
+  font-weight: 400;
+  letter-spacing: 0;
+  appearance: auto;
+  padding: 4px 8px;
+}
+[data-theme="win95"] .cv-recipe-select option { background: #fff; color: #000; }

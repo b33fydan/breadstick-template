@@ -85,3 +85,33 @@
 
 [data-theme="system7"] .cv-palette-item,
 [data-theme="system7"] .cv-card { border-radius: 0 !important; }
+
+/* ── HUD strip (facelift P4) ──
+   The Modern chrome pills (recipe select / API pill) are dark panels with
+   gold-mixed borders — with --gold remapped to black they render dark-on-dark
+   here. Restyle them as System 7 controls: white boxes, hard black hairlines,
+   rounded B&W buttons. !important beats the base hover states. */
+[data-theme="system7"] .cv-api-toggle {
+  border-radius: 10px !important;
+  border: 1px solid #000 !important;
+  background: #fff !important;
+  box-shadow: 1px 1px 0 #000;
+  color: #000 !important;
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+[data-theme="system7"] .cv-recipe-select {
+  border-radius: 0 !important;
+  border: 1px solid #000 !important;
+  background: #fff !important;
+  color: #000 !important;
+  box-shadow: 1px 1px 0 #000;
+  font-family: var(--sans);
+  font-weight: 400;
+  letter-spacing: 0;
+  appearance: auto;
+  padding: 4px 8px;
+}
+[data-theme="system7"] .cv-recipe-select option { background: #fff; color: #000; }

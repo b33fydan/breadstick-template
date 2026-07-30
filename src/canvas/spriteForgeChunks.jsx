@@ -1,6 +1,6 @@
-import React, { useContext, useEffect, useState } from 'react';
-import { Handle, Position } from '@xyflow/react';
+import { useContext, useEffect, useState } from 'react';
 import { CanvasCtx } from './CanvasView.jsx';
+import NodeShell, { NsActions, NsButton } from './chrome/NodeShell.jsx';
 import {
   SF_DEFAULT_PARTY,
   SF_DEFAULT_STATS,
@@ -8,21 +8,28 @@ import {
   SF_DEFAULT_ACTIONS,
   SF_DEFAULT_BANDS,
 } from '../data/spriteForge';
+import './spriteForgeChunks.css';
 
-// Shared visual shell for every Sprite Forge chunk node.
-// Renders the SF accent dot, title, "SF" badge, body, and a right-side
-// output handle. Children = the form fields.
-function ChunkShell({ title, badge = 'SF', children }) {
+// Shared visual shell for every Sprite Forge chunk node — the chrome-kit
+// NodeShell in chunk trim: shared SF accent, muted pixelarticons chip,
+// per-chunk descriptor line, labeled CHUNK output port (same `chunk-out`
+// handle id as before). Chunks are form-only sources, so the pill stays
+// at the shell's idle default. Children = the form fields.
+function ChunkShell({ id, type, title, descriptor, children }) {
+  const { onDeleteNode } = useContext(CanvasCtx);
   return (
-    <div className="cv-node cv-sf-chunk" style={{ '--status-color': '#a0392e', '--node-accent': '#a0392e' }}>
-      <div className="cv-sf-chunk-header">
-        <span className="cv-sf-dot" />
-        <span className="cv-sf-chunk-title">{title}</span>
-        <span className="cv-sf-chunk-badge">{badge}</span>
-      </div>
-      <div className="cv-sf-chunk-body">{children}</div>
-      <Handle type="source" position={Position.Right} id="chunk-out" />
-    </div>
+    <NodeShell
+      type={type}
+      accent="#a0392e"
+      title={title}
+      descriptor={descriptor}
+      className="cv-sf-chunk"
+      ports={[{ id: 'chunk-out', side: 'right', label: 'CHUNK' }]}
+      deletable
+      onDelete={() => onDeleteNode(id)}
+    >
+      {children}
+    </NodeShell>
   );
 }
 
@@ -36,7 +43,7 @@ export function SFPaletteNode({ id }) {
   }, [id, palette, setChunkOutput]);
 
   return (
-    <ChunkShell title="PALETTE">
+    <ChunkShell id={id} type="sf-palette" title="PALETTE" descriptor="COLOUR PALETTE CHUNK">
       <label className="cv-sf-label">Palette (free text — colors, mood, references)</label>
       <textarea
         className="cv-sf-textarea"
@@ -63,7 +70,7 @@ export function SFHeroIdentityNode({ id }) {
   }, [id, title, subtitle, heroDesc, emblem, setChunkOutput]);
 
   return (
-    <ChunkShell title="HERO IDENTITY">
+    <ChunkShell id={id} type="sf-hero-identity" title="HERO IDENTITY" descriptor="HERO-CARD IDENTITY">
       <label className="cv-sf-label">Title (large pixel-block)</label>
       <input className="cv-sf-input" placeholder="BRAVE BEYOND FATE · AGENT-VILLE…"
         value={title} onClick={(e) => e.stopPropagation()}
@@ -100,7 +107,7 @@ export function SFTaglinesNode({ id }) {
   }, [id, taglineRed, taglineNavy, corner, setChunkOutput]);
 
   return (
-    <ChunkShell title="TAGLINES">
+    <ChunkShell id={id} type="sf-taglines" title="TAGLINES" descriptor="TAGLINES · HERO-CARD">
       <label className="cv-sf-label">Tagline (red)</label>
       <textarea className="cv-sf-textarea" rows={2}
         placeholder="THE WORLD REMEMBERS THOSE WHO DARE."
@@ -134,7 +141,7 @@ export function SFWorldIdentityNode({ id }) {
   }, [id, theme, tone, centerpiece, appTitle, setChunkOutput]);
 
   return (
-    <ChunkShell title="WORLD IDENTITY">
+    <ChunkShell id={id} type="sf-world-identity" title="WORLD IDENTITY" descriptor="WORLD-BUILD IDENTITY">
       <label className="cv-sf-label">Theme</label>
       <textarea className="cv-sf-textarea" rows={2}
         placeholder="FarmVille homestead · cyberpunk plaza · undersea colony…"
@@ -173,7 +180,7 @@ export function SFStatsNode({ id }) {
   };
 
   return (
-    <ChunkShell title="STATS">
+    <ChunkShell id={id} type="sf-stats" title="STATS" descriptor="5 STAT BARS · HERO-CARD">
       <label className="cv-sf-label">5 stat bars (label · color)</label>
       {stats.map((s, i) => (
         <div key={i} className="cv-sf-pair">
@@ -203,7 +210,7 @@ export function SFSidebarNode({ id }) {
   };
 
   return (
-    <ChunkShell title="SIDEBAR">
+    <ChunkShell id={id} type="sf-sidebar" title="SIDEBAR" descriptor="4 SIDEBAR STATS · HERO-CARD">
       <label className="cv-sf-label">4 sidebar stats (label · icon)</label>
       {sidebar.map((s, i) => (
         <div key={i} className="cv-sf-pair">
@@ -233,7 +240,7 @@ export function SFPartyNode({ id }) {
   };
 
   return (
-    <ChunkShell title="PARTY">
+    <ChunkShell id={id} type="sf-party" title="PARTY" descriptor="4 PARTY MEMBERS · HERO-CARD">
       <label className="cv-sf-label">4 party members (descriptions)</label>
       {party.map((p, i) => (
         <textarea key={i} className="cv-sf-textarea" rows={2}
@@ -259,7 +266,7 @@ export function SFActionsNode({ id }) {
   };
 
   return (
-    <ChunkShell title="ACTIONS">
+    <ChunkShell id={id} type="sf-actions" title="ACTIONS" descriptor="4 ACTION BTNS · HERO-CARD">
       <label className="cv-sf-label">4 action buttons (label · icon)</label>
       {actions.map((a, i) => (
         <div key={i} className="cv-sf-pair">
@@ -293,7 +300,7 @@ export function SFAssetBandsNode({ id }) {
   const removeBand = (i) => setBands(prev => prev.filter((_, idx) => idx !== i));
 
   return (
-    <ChunkShell title="ASSET BANDS">
+    <ChunkShell id={id} type="sf-asset-bands" title="ASSET BANDS" descriptor="BAND ROWS · ASSET GALLERY">
       <label className="cv-sf-label">Theme (gallery overall direction)</label>
       <textarea className="cv-sf-textarea" rows={2}
         placeholder="medieval fantasy weapons · sci-fi consumables · seasonal cards…"
@@ -310,10 +317,12 @@ export function SFAssetBandsNode({ id }) {
             placeholder={`band ${i + 1} items`}
             value={b.items} onClick={(e) => e.stopPropagation()}
             onChange={(e) => { e.stopPropagation(); updateBand(i, { items: e.target.value }); }} />
-          <button className="cv-sf-band-remove" onClick={(e) => { e.stopPropagation(); removeBand(i); }}>×</button>
+          <NsButton className="sf-compact" onClick={(e) => { e.stopPropagation(); removeBand(i); }}>×</NsButton>
         </div>
       ))}
-      <button className="cv-sf-band-add" onClick={(e) => { e.stopPropagation(); addBand(); }}>+ Add band</button>
+      <NsActions>
+        <NsButton onClick={(e) => { e.stopPropagation(); addBand(); }}>+ Add band</NsButton>
+      </NsActions>
     </ChunkShell>
   );
 }

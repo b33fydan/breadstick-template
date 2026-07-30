@@ -1,14 +1,56 @@
-/* ===== CANVAS CONTAINER ===== */
+/* ===== LIVING STAGE (facelift P2) =====
+   Layer 0 aurora rides under a transparent React Flow pane. The stage owns
+   the base coat; the blobs are transform-only (rasterized once, moved on the
+   compositor — no repaints). Retro themes keep their own opaque pane and
+   hide the ambient layer entirely. */
 
-.cv-container {
-  width: 100%;
-  height: calc(100vh - 50px);
+.cv-stage {
   background: var(--bg);
-  position: relative;
 }
 
-.cv-container .react-flow {
-  background: var(--bg) !important;
+/* Modern theme only: let the aurora show through the pane. Win95/System7
+   keep painting .react-flow themselves (#008080 / #a8a8a8 !important). */
+:root:not([data-theme='win95']):not([data-theme='system7']) .cv-stage .react-flow {
+  background: transparent !important;
+}
+
+.cv-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cv-ambient-blob {
+  position: absolute;
+  width: 720px;
+  height: 720px;
+  border-radius: 50%;
+  filter: blur(140px);
+  opacity: 0.07;
+  will-change: transform;
+}
+
+.cv-ambient-gold   { background: #C9A227; top: -220px; left: -160px; animation: drift-a 83s linear infinite; }
+.cv-ambient-cyan   { background: #00FFFF; bottom: -300px; right: -120px; width: 640px; height: 640px; opacity: 0.05; animation: drift-b 101s linear infinite; }
+.cv-ambient-violet { background: #9b59b6; top: 30%; left: 42%; width: 520px; height: 520px; opacity: 0.05; animation: drift-c 127s linear infinite; }
+
+/* Co-prime durations (83/101/127s) so the combined pattern never visibly repeats */
+@keyframes drift-a { 0%{transform:translate(0,0) scale(1)} 25%{transform:translate(140px,90px) scale(1.12)} 50%{transform:translate(60px,190px) scale(.95)} 75%{transform:translate(-80px,80px) scale(1.06)} 100%{transform:translate(0,0) scale(1)} }
+@keyframes drift-b { 0%{transform:translate(0,0) scale(1)} 33%{transform:translate(-160px,-110px) scale(1.1)} 66%{transform:translate(-40px,-210px) scale(.92)} 100%{transform:translate(0,0) scale(1)} }
+@keyframes drift-c { 0%{transform:translate(0,0)} 50%{transform:translate(120px,-90px) scale(1.15)} 100%{transform:translate(0,0)} }
+
+/* Radial vignette de-flattens the field */
+.cv-ambient::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+[data-theme='win95'] .cv-ambient,
+[data-theme='system7'] .cv-ambient {
+  display: none;
 }
 
 .cv-controls {
@@ -316,21 +358,22 @@
 }
 
 /* Connected stems read as directional signal wires. The dash period is
-   exactly 10px (1 + 9), so a -10px cycle loops cleanly source-to-target. */
+   exactly 10px (1 + 9), so a -10px cycle loops cleanly source-to-target.
+   1800ms = ambient-grade drift (facelift P2), not marching ants. */
 .cv-edge-flow-wire {
   stroke-dasharray: 1 9;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
-  animation: cv-edge-flow-forward 900ms linear infinite;
+  animation: cv-edge-flow-forward 1800ms linear infinite;
 }
 
 @keyframes cv-edge-flow-forward {
   to { stroke-dashoffset: -10; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cv-edge-flow-wire { animation: none; }
-}
+/* prefers-reduced-motion guard lives at the END of this file — equal-specificity
+   animation declarations later in source order would silently win over a guard
+   placed here. */
 
 .cv-edge-delete:hover {
   background: #e74c3c;
@@ -355,8 +398,10 @@
   transition: border-color 0.2s, box-shadow 0.3s;
 }
 
+/* Accent chain covers both var dialects: migrated nodes set --node-accent,
+   the pre-facelift leaf components in src/canvas/nodes/ still set --accent. */
 .cv-node:hover {
-  border-color: var(--accent, var(--gold));
+  border-color: var(--node-accent, var(--accent, var(--gold)));
 }
 
 /* ===== HANDLES ===== */
@@ -387,7 +432,9 @@
 
 .cv-character-bar {
   height: 4px;
-  background: var(--accent, var(--gold));
+  background: var(--node-accent, var(--accent, var(--gold)));
+  /* tracks the .cv-node base radius (10px) — NOT the .ns shell's 14px: the
+     leaves stay headerless on the base surface. */
   border-radius: 10px 10px 0 0;
 }
 
@@ -404,7 +451,7 @@
 
 .cv-character-niche {
   font-size: 11px;
-  color: var(--accent, var(--gold));
+  color: var(--node-accent, var(--accent, var(--gold)));
   margin-bottom: 1px;
 }
 
@@ -416,8 +463,8 @@
 .cv-spawn-btn {
   margin-top: 8px;
   padding: 4px 10px;
-  background: rgba(201, 162, 39, 0.12);
-  border: 1px dashed rgba(201, 162, 39, 0.4);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+  border: 1px dashed var(--gold-border);
   border-radius: 5px;
   color: var(--gold);
   font-size: 10px;
@@ -428,26 +475,26 @@
 }
 
 .cv-spawn-btn:hover {
-  background: rgba(201, 162, 39, 0.25);
+  background: color-mix(in srgb, var(--gold) 25%, transparent);
   border-color: var(--gold);
 }
 
 .cv-spawn-btn.cv-spawn-active {
-  background: rgba(231, 76, 60, 0.12);
-  border-color: rgba(231, 76, 60, 0.4);
-  color: #e74c3c;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  color: var(--danger);
 }
 
 .cv-spawn-btn.cv-spawn-active:hover {
-  background: rgba(231, 76, 60, 0.25);
-  border-color: #e74c3c;
+  background: color-mix(in srgb, var(--danger) 25%, transparent);
+  border-color: var(--danger);
 }
 
 /* ===== INGREDIENT NODES (Pain Point, Hook) ===== */
 
 .cv-ingredient {
   max-width: 220px;
-  border-left: 3px solid var(--accent, var(--gold));
+  border-left: 3px solid var(--node-accent, var(--accent, var(--gold)));
 }
 
 .cv-ingredient-label {
@@ -455,7 +502,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: var(--accent, var(--text-muted));
+  color: var(--node-accent, var(--accent, var(--text-muted)));
   margin-bottom: 4px;
 }
 
@@ -471,22 +518,23 @@
 
 /* ===== GROUP NODES ===== */
 
+/* Container affordance on the shared shell surface tokens: glassy near-black
+   panel kept TRANSLUCENT (edges route under groups and must stay readable),
+   accent-mixed dashed border + soft halo. Variants only pick the accent. */
 .cv-group {
+  --node-accent: var(--accent, #C9A227);
   width: 100%;
   height: 100%;
-  border-radius: 12px;
+  border-radius: 14px;
   position: relative;
+  background: color-mix(in srgb, var(--node-accent) 4%, rgba(13, 13, 19, 0.55));
+  border: 1.5px dashed color-mix(in srgb, var(--node-accent) 48%, #292832);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--node-accent) 7%, transparent);
 }
 
-.cv-group-st {
-  background: rgba(91, 141, 239, 0.05);
-  border: 1px dashed rgba(91, 141, 239, 0.25);
-}
+.cv-group-st { --node-accent: #5b8def; }
 
-.cv-group-cv {
-  background: rgba(194, 122, 219, 0.05);
-  border: 1px dashed rgba(194, 122, 219, 0.25);
-}
+.cv-group-cv { --node-accent: #c27adb; }
 
 .cv-group-label {
   position: absolute;
@@ -497,6 +545,8 @@
   text-transform: uppercase;
   letter-spacing: 1.5px;
   font-family: var(--sans);
+  /* default variant: readable on the dark panel (variant rules below override) */
+  color: color-mix(in srgb, var(--node-accent) 70%, transparent);
 }
 
 .cv-group-st .cv-group-label {
@@ -511,12 +561,12 @@
 
 .cv-scripttype {
   min-width: 150px;
-  border-left: 3px solid #5b8def;
+  border-left: 3px solid var(--node-accent, #5b8def);
 }
 
 .cv-conversion {
   min-width: 150px;
-  border-left: 3px solid #c27adb;
+  border-left: 3px solid var(--node-accent, #c27adb);
 }
 
 .cv-scripttype-name, .cv-conversion-name {
@@ -531,16 +581,17 @@
   margin-top: 2px;
 }
 
-/* ===== SCRIPT GENERATOR NODE ===== */
+/* ===== SCRIPT GENERATOR NODE (body) =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css (wave C).
+   Only the snapped width + self-padded body rows are node-owned now.
+   HARVEST DEBT: .cv-generator-<status> / -header / -status-dot / -title /
+   -count / -actions are unreachable from the canvas — they survive only
+   because the unreferenced scaffold src/canvas/nodes/ScriptGeneratorNode.jsx
+   still names them. Delete them together with that file. */
 
-.cv-generator {
-  min-width: 200px;
-  padding: 0;
-  overflow: visible;
-  border-color: var(--status-color, var(--border));
-  box-shadow: 0 0 0px transparent, 0 4px 12px rgba(0, 0, 0, 0.3);
-  transition: box-shadow 0.4s, border-color 0.3s;
-}
+.cv-generator { width: 300px; } /* md snap: sm truncated both identity lines beside the INPUTS badge + pill */
+
+.cv-generator .ns-actions { margin: 6px 12px 10px; }
 
 .cv-generator-ready {
   box-shadow: 0 0 12px rgba(201, 162, 39, 0.2), 0 4px 12px rgba(0, 0, 0, 0.3);
@@ -551,7 +602,7 @@
 }
 
 .cv-generator-done {
-  box-shadow: 0 0 12px rgba(46, 204, 113, 0.2), 0 4px 12px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 12px rgba(113, 245, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 @keyframes cv-pulse {
@@ -581,7 +632,7 @@
 }
 
 .cv-generator-character {
-  padding: 0 14px;
+  padding: 8px 14px 0;
   font-size: 11px;
   color: var(--gold);
   font-weight: 600;
@@ -594,9 +645,9 @@
 }
 
 .cv-generator-status-text {
-  padding: 2px 14px;
+  padding: 4px 14px 0;
   font-size: 10px;
-  color: var(--status-color);
+  color: var(--text-muted);
 }
 
 .cv-generator-error {
@@ -639,9 +690,10 @@
   transition: border-color 0.3s, box-shadow 0.3s;
 }
 
+/* done/success = cyan family (--success), never green */
 .cv-output-ready {
-  border-color: #2ecc71;
-  box-shadow: 0 0 8px rgba(46, 204, 113, 0.15), 0 4px 12px rgba(0, 0, 0, 0.3);
+  border-color: var(--success);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--success) 15%, transparent), 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 .cv-output-icon {
@@ -659,8 +711,8 @@
 }
 
 .cv-output-ready .cv-output-icon {
-  color: #2ecc71;
-  background: rgba(46, 204, 113, 0.1);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
 }
 
 .cv-output-label {
@@ -699,6 +751,8 @@
   cursor: not-allowed;
 }
 
+/* Still live: the satellite ScriptGeneratorNode (src/canvas/nodes/) rides the
+   legacy cv-btn grammar — that file is outside the ns migration. */
 .cv-btn-generate {
   background: var(--gold);
   border-color: var(--gold);
@@ -808,17 +862,21 @@
   z-index: 10;
 }
 
+/* HUD pill grammar (facelift §6) — same dark panel + gold-mixed hairline as
+   the recipe select; retro overrides live in the theme files. */
 .cv-api-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
+  padding: 8px 12px;
+  background: rgba(13, 13, 19, 0.9);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, #292832);
   border-radius: 8px;
-  color: var(--text-dim);
-  font-size: 12px;
+  color: #92909b;
+  font-size: 9px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
   transition: all 0.15s;
   font-family: var(--sans);
@@ -829,6 +887,8 @@
   color: var(--text);
 }
 
+/* done/success reads cyan (--success), never green */
+
 .cv-api-dot {
   width: 8px;
   height: 8px;
@@ -838,8 +898,8 @@
 }
 
 .cv-api-dot.connected {
-  background: #2ecc71;
-  box-shadow: 0 0 6px rgba(46, 204, 113, 0.4);
+  background: var(--success);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--success) 40%, transparent);
 }
 
 .cv-api-body {
@@ -859,7 +919,7 @@
   padding: 1px 6px;
   font-size: 9px;
   font-weight: 700;
-  background: #2ecc71;
+  background: var(--success);
   color: #000;
   border-radius: 3px;
   letter-spacing: 0.5px;
@@ -992,41 +1052,10 @@
 }
 
 /* ===== KIE.AI NODE ===== */
-
-.cv-kie {
-  min-width: 220px;
-  max-width: 260px;
-  padding: 0;
-  overflow: visible;
-  border-color: var(--status-color, var(--border));
-}
-
-.cv-kie-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  color: #e85d75;
-}
-
-.cv-kie-model {
-  font-size: 9px;
-  font-weight: 600;
-  color: var(--text-muted);
-  letter-spacing: 0;
-  margin-left: auto;
-}
-
-.cv-kie-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  flex-shrink: 0;
-}
+/* wave C: both `kie` and `kie-img2vid` speak the ns grammar — shell/header/
+   button chrome comes from chrome/nodeChrome.css. The body rules below
+   (-preview / -empty / -controls / -ar / -status / -result / -url) stay:
+   both kie bodies use them. */
 
 .cv-kie-preview {
   padding: 4px 14px;
@@ -1082,55 +1111,21 @@
   flex: 1;
 }
 
-.cv-btn-kie {
-  margin: 8px 10px 10px;
-  width: calc(100% - 20px);
-  background: #e85d75;
-  border-color: #e85d75;
-  color: #fff;
-  font-weight: 700;
-}
-
-.cv-btn-kie:hover:not(:disabled) {
-  background: #d04a63;
-  color: #fff;
-}
-
-.cv-btn-kie:disabled {
-  background: var(--bg-card);
-  border-color: var(--border);
-  color: var(--text-muted);
-  opacity: 0.5;
-}
+/* wave C residuals — width snap + action-row margins for the two kie shells. */
+.cv-kie.ns { width: 240px; }
+.cv-kie.ns .ns-actions { margin: 6px 12px 10px; }
+.cv-kie-img2vid.ns { width: 240px; }
+.cv-kie-img2vid.ns .ns-actions { margin: 6px 12px 10px; }
 
 /* ===== BLOTATO NODE ===== */
 
-.cv-blotato {
-  min-width: 220px;
-  max-width: 260px;
-  padding: 0;
-  overflow: visible;
-  border-color: var(--status-color, var(--border));
-}
+/* Shell/header/button chrome comes from chrome/nodeChrome.css (wave C). The
+   .cv-blotato-select / -field / -input rules stay: kie, gami, carousel and
+   image-2 bodies reuse them. */
 
-.cv-blotato-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #00ffff;
-}
+.cv-blotato { width: 240px; }
 
-.cv-blotato-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  flex-shrink: 0;
-}
+.cv-blotato .ns-actions { margin: 6px 12px 10px; }
 
 .cv-blotato-platforms {
   display: flex;
@@ -1212,28 +1207,6 @@
   font-size: 9px;
 }
 
-.cv-btn-post {
-  margin: 8px 10px 10px;
-  width: calc(100% - 20px);
-  background: #00ffff;
-  border-color: #00ffff;
-  color: #000;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.cv-btn-post:hover:not(:disabled) {
-  background: #33dddd;
-  color: #000;
-}
-
-.cv-btn-post:disabled {
-  background: var(--bg-card);
-  border-color: var(--border);
-  color: var(--text-muted);
-  opacity: 0.5;
-}
-
 /* ===== EDGE PULSE ANIMATION ===== */
 
 .cv-edge-pulse {
@@ -1245,59 +1218,10 @@
   50% { opacity: 0.4; }
 }
 
-/* ===== NICHE SCRIPT GENERATOR NODE ===== */
-
-.cv-niche-gen {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(155, 89, 182, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-niche-gen-generating {
-  border-color: rgba(232, 93, 117, 0.5);
-}
-
-.cv-niche-gen-done {
-  border-color: rgba(46, 204, 113, 0.4);
-}
-
-.cv-niche-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(155, 89, 182, 0.12), rgba(155, 89, 182, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-niche-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-niche-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: #ddd;
-}
-
-.cv-niche-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(155, 89, 182, 0.2);
-  color: #b880d9;
-  margin-left: auto;
-}
+/* ===== NICHE SCRIPT GENERATOR NODE =====
+   Shell/header/status/button chrome now comes from chrome/nodeChrome.css; the
+   rules below are the node's own body layout only (see WAVE-1 RESIDUAL LAYOUT
+   at the end of this file for the width step + .ns-actions inset). */
 
 .cv-niche-field {
   padding: 8px 12px 4px;
@@ -1456,28 +1380,6 @@
   align-self: flex-end;
 }
 
-.cv-btn-niche-gen {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #9b59b6, #7d3fa0);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-niche-gen:hover:not(:disabled) {
-  background: linear-gradient(135deg, #a96bc4, #9b59b6);
-}
-
-.cv-btn-niche-gen:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 .cv-niche-hint {
   font-size: 9px;
   color: #666;
@@ -1485,59 +1387,8 @@
   padding: 0 12px 8px;
 }
 
-.cv-niche-gen .cv-delete-btn {
-  top: 8px;
-  right: 8px;
-}
-
-/* ===== SCRIPT GEN (UGC) NODE ===== */
-.cv-ugc-gen {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(224, 146, 47, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-ugc-gen-generating { border-color: rgba(232, 93, 117, 0.5); }
-.cv-ugc-gen-done { border-color: rgba(46, 204, 113, 0.4); }
-.cv-ugc-gen-ready { border-color: rgba(224, 146, 47, 0.5); }
-
-.cv-ugc-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(224, 146, 47, 0.12), rgba(224, 146, 47, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-ugc-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-ugc-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: #ddd;
-}
-
-.cv-ugc-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(224, 146, 47, 0.2);
-  color: #e0922f;
-  margin-left: auto;
-}
+/* ===== SCRIPT GEN (UGC) NODE =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css. */
 
 .cv-ugc-character {
   padding: 2px 12px;
@@ -1552,74 +1403,10 @@
   color: #888;
 }
 
-.cv-btn-ugc-gen {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #e0922f, #c07820);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-ugc-gen:hover:not(:disabled) {
-  background: linear-gradient(135deg, #eba44a, #e0922f);
-}
-
-.cv-btn-ugc-gen:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-ugc-gen .cv-delete-btn { top: 8px; right: 8px; }
-
-/* ===== 16-GAMI NODE ===== */
-
-.cv-gami {
-  min-width: 260px;
-  max-width: 300px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(201, 162, 39, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-gami-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border);
-  background: rgba(201, 162, 39, 0.06);
-}
-
-.cv-gami-diamond {
-  color: var(--gold);
-  font-size: 12px;
-}
-
-.cv-gami-title {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  color: var(--gold);
-}
-
-.cv-gami-badge {
-  margin-left: auto;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  padding: 2px 6px;
-  border-radius: 3px;
-  background: rgba(201, 162, 39, 0.12);
-  color: var(--gold);
-  border: 1px solid rgba(201, 162, 39, 0.25);
-}
+/* ===== 16-GAMI NODE (body) =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css; the width
+   lives in the residual-layout block at the end of this file. The viewer/batch/
+   pip classes below stay SHARED with gami-art / title-card / kie-img2vid. */
 
 .cv-gami-agents {
   display: flex;
@@ -1723,24 +1510,11 @@
   align-self: flex-end;
 }
 
-.cv-gami .cv-delete-btn {
-  top: 8px;
-  right: 8px;
-}
-
 .cv-gami-controls {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 0 12px 6px;
-}
-
-.cv-gami-ar {
-  font-size: 10px;
-  color: #888;
-  background: rgba(255,255,255,0.06);
-  padding: 2px 6px;
-  border-radius: 4px;
 }
 
 .cv-gami-status {
@@ -1770,41 +1544,9 @@
   border-color: rgba(201, 162, 39, 0.6);
 }
 
-.cv-btn-gami {
-  width: calc(100% - 24px);
-  margin: 6px 12px 12px;
-  padding: 8px;
-  background: linear-gradient(135deg, #C9A227, #a88520);
-  border: none;
-  border-radius: 6px;
-  color: #000;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-gami:hover:not(:disabled) {
-  background: linear-gradient(135deg, #d4b02e, #C9A227);
-}
-
-.cv-btn-gami:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* 16-GAMI Art variant */
-.cv-gami-art {
-  border-color: rgba(232, 184, 48, 0.35);
-}
-
-.cv-gami-art-header {
-  background: linear-gradient(135deg, rgba(232, 184, 48, 0.15), rgba(201, 162, 39, 0.08));
-}
-
-.cv-gami-art-badge {
-  background: rgba(232, 184, 48, 0.2) !important;
-  color: #e8b830 !important;
-}
+/* 16-GAMI Art variant (body) — shell/header/badge chrome now comes from
+   chrome/nodeChrome.css; width lives in the residual-layout block. The batch /
+   viewer classes below stay shared with gami / title-card / kie-img2vid. */
 
 .cv-gami-empty {
   font-size: 11px;
@@ -1926,9 +1668,13 @@
   white-space: nowrap;
 }
 
-/* Viewer toggle */
+/* Viewer toggle — shared by the gami/avatar/scene/splitter/video/carousel
+   families. `display:block; width:auto` + symmetric margins replaces the old
+   calc(100% - 24px); the ns grammar bans calc widths (let the box own its
+   inset) and the rendered width is identical inside a zero-padding node. */
 .cv-gami-viewer-toggle {
-  width: calc(100% - 24px);
+  display: block;
+  width: auto;
   margin: 4px 12px;
   padding: 5px;
   background: rgba(255,255,255,0.04);
@@ -2046,57 +1792,8 @@
   padding: 8px 0;
 }
 
-/* ===== CAROUSEL NODE ===== */
-
-.cv-carousel {
-  min-width: 380px;
-  max-width: 420px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(0, 255, 255, 0.25);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-carousel-rendering {
-  border-color: rgba(232, 93, 117, 0.5);
-}
-
-.cv-carousel-done {
-  border-color: rgba(46, 204, 113, 0.4);
-}
-
-.cv-carousel-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(0, 255, 255, 0.08), rgba(0, 255, 255, 0.02));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-carousel-icon {
-  font-size: 16px;
-  color: #00ffff;
-}
-
-.cv-carousel-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: #ddd;
-}
-
-.cv-carousel-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(0, 255, 255, 0.15);
-  color: #00ffff;
-  margin-left: auto;
-}
+/* ===== CAROUSEL NODE =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css. */
 
 .cv-carousel-inputs {
   padding: 8px 12px;
@@ -2120,14 +1817,10 @@
   background: #444;
 }
 
+/* Shared "input wired" pip across many nodes. Cyan, never green — the house
+   rule is done/success = cyan family (--success is #00FFFF). */
 .cv-carousel-input-dot.active {
-  background: #2ecc71;
-}
-
-.cv-carousel-controls {
-  display: flex;
-  gap: 6px;
-  padding: 4px 12px 6px;
+  background: var(--success);
 }
 
 .cv-carousel-corners {
@@ -2189,101 +1882,14 @@
   color: #e74c3c;
 }
 
-.cv-btn-carousel {
-  width: calc(100% - 24px);
-  margin: 6px 12px 12px;
-  padding: 8px;
-  background: linear-gradient(135deg, #00cccc, #009999);
-  border: none;
-  border-radius: 6px;
-  color: #000;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-carousel:hover:not(:disabled) {
-  background: linear-gradient(135deg, #00e6e6, #00cccc);
-}
-
-.cv-btn-carousel:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-carousel .cv-delete-btn {
-  top: 8px;
-  right: 8px;
-}
-
-/* ===== VIDEO PROMPT NODE ===== */
-
-.cv-vidprompt {
-  min-width: 270px;
-  max-width: 300px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(255, 107, 53, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-vidprompt-generating { border-color: rgba(232, 93, 117, 0.5); }
-.cv-vidprompt-done { border-color: rgba(46, 204, 113, 0.4); }
-
-.cv-vidprompt-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(255, 107, 53, 0.12), rgba(255, 107, 53, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-vidprompt-icon {
-  font-size: 14px;
-  color: #ff6b35;
-}
-
-.cv-vidprompt-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: #ddd;
-}
+/* ===== VIDEO PROMPT NODE =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css. */
 
 .cv-vidprompt-styles {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   padding: 6px 12px;
-}
-
-.cv-btn-vidprompt {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #ff6b35, #cc5528);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-vidprompt:hover:not(:disabled) { background: linear-gradient(135deg, #ff7f50, #ff6b35); }
-.cv-btn-vidprompt:disabled { opacity: 0.4; cursor: not-allowed; }
-
-.cv-vidprompt .cv-delete-btn { top: 8px; right: 8px; }
-
-/* KIE IMG2VID variant */
-.cv-kie-img2vid {
-  border-color: rgba(232, 93, 117, 0.35);
-}
-
-.cv-kie-img2vid .cv-kie-model {
-  background: rgba(232, 93, 117, 0.2);
-  color: #e85d75;
 }
 
 /* Video preview player */
@@ -2306,68 +1912,8 @@
   border-color: rgba(232, 93, 117, 0.6);
 }
 
-/* ===== AVATAR FRAME NODE ===== */
-.cv-avatar-frame {
-  min-width: 220px;
-  max-width: 260px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(26, 188, 156, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-avatar-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(26, 188, 156, 0.12), rgba(26, 188, 156, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-avatar-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-avatar-title { font-weight: 700; font-size: 13px; color: #ddd; }
-
-.cv-avatar-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(26, 188, 156, 0.2);
-  color: #1abc9c;
-  margin-left: auto;
-}
-
-.cv-btn-avatar-scan {
-  width: calc(100% - 24px);
-  margin: 4px 12px 6px;
-  padding: 6px;
-  background: linear-gradient(135deg, #1abc9c, #16a085);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.cv-btn-avatar-scan:hover:not(:disabled) {
-  background: linear-gradient(135deg, #2cc5a5, #1abc9c);
-}
-
-.cv-btn-avatar-scan:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
+/* ===== AVATAR FRAME NODE =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css. */
 
 .cv-avatar-grid {
   display: grid;
@@ -2426,48 +1972,8 @@
   font-weight: 600;
 }
 
-.cv-avatar-frame .cv-delete-btn { top: 8px; right: 8px; }
-
-/* ===== CHARACTER SCENE NODE ===== */
-.cv-char-scene {
-  min-width: 240px;
-  max-width: 280px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(224, 86, 160, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-char-scene-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(224, 86, 160, 0.12), rgba(224, 86, 160, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-char-scene-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-char-scene-title { font-weight: 700; font-size: 13px; color: #ddd; }
-
-.cv-char-scene-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(224, 86, 160, 0.2);
-  color: #e056a0;
-  margin-left: auto;
-}
+/* ===== CHARACTER SCENE NODE =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css. */
 
 .cv-char-scene-ref-thumb {
   padding: 4px 12px;
@@ -2481,102 +1987,13 @@
   border: 1px solid rgba(224, 86, 160, 0.25);
 }
 
-.cv-btn-char-scene {
-  width: calc(100% - 24px);
-  margin: 4px 12px 8px;
-  padding: 8px;
-  background: linear-gradient(135deg, #e056a0, #c0407e);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-char-scene:hover:not(:disabled) {
-  background: linear-gradient(135deg, #e870b0, #e056a0);
-}
-
-.cv-btn-char-scene:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-char-scene .cv-delete-btn { top: 8px; right: 8px; }
-
-/* ===== CLIP SPLITTER NODE ===== */
-.cv-clip-splitter {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(231, 76, 60, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-clip-splitter-generating { border-color: rgba(232, 93, 117, 0.5); }
-.cv-clip-splitter-done { border-color: rgba(46, 204, 113, 0.4); }
-
-.cv-splitter-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(231, 76, 60, 0.12), rgba(231, 76, 60, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-splitter-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-splitter-title { font-weight: 700; font-size: 13px; color: #ddd; }
-
-.cv-splitter-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(231, 76, 60, 0.2);
-  color: #e74c3c;
-  margin-left: auto;
-}
+/* ===== CLIP SPLITTER NODE =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css. */
 
 .cv-splitter-pip-hook { background: #e0922f !important; }
 .cv-splitter-pip-dialogue { background: #3498db !important; }
 .cv-splitter-pip-broll { background: #2ecc71 !important; }
 .cv-splitter-pip-cta { background: #9b59b6 !important; }
-
-.cv-btn-splitter {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #e74c3c, #c0392b);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-splitter:hover:not(:disabled) {
-  background: linear-gradient(135deg, #ec6554, #e74c3c);
-}
-
-.cv-btn-splitter:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-clip-splitter .cv-delete-btn { top: 8px; right: 8px; }
 
 .cv-splitter-viewer {
   display: flex;
@@ -2674,191 +2091,15 @@
 
 .cv-clip-frames .cv-delete-btn { top: 8px; right: 8px; }
 
-/* ===== UGC VIDEO NODE ===== */
-.cv-ugc-video {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(232, 93, 117, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
+/* ===== UGC VIDEO NODE =====
+   Shell/header/status/button chrome comes from chrome/nodeChrome.css. */
 
-.cv-ugcvid-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(232, 93, 117, 0.12), rgba(232, 93, 117, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
+/* ===== TITLE CARD NODE =====
+   Shell/header/status/button chrome now comes from chrome/nodeChrome.css
+   (.ns grammar); the width lives in the residual-layout block. The node's
+   body reuses the shared .cv-gami-* batch/viewer classes. */
 
-.cv-ugcvid-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-ugcvid-title { font-weight: 700; font-size: 13px; color: #ddd; }
-
-.cv-ugcvid-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(232, 93, 117, 0.2);
-  color: #e85d75;
-  margin-left: auto;
-}
-
-.cv-btn-ugcvid {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #e85d75, #d44a63);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-ugcvid:hover:not(:disabled) {
-  background: linear-gradient(135deg, #f06e85, #e85d75);
-}
-
-.cv-btn-ugcvid:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-ugc-video .cv-delete-btn { top: 8px; right: 8px; }
-
-/* ===== TITLE CARD NODE ===== */
-.cv-title-card {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(126, 217, 87, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-title-card-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(126, 217, 87, 0.12), rgba(126, 217, 87, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-title-card-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-title-card-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: #ddd;
-}
-
-.cv-title-card-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(126, 217, 87, 0.2);
-  color: #7ed957;
-  margin-left: auto;
-}
-
-.cv-btn-title-card {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #7ed957, #5cb838);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-title-card:hover:not(:disabled) {
-  background: linear-gradient(135deg, #8ee066, #7ed957);
-}
-
-.cv-btn-title-card:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-title-card .cv-delete-btn { top: 8px; right: 8px; }
-
-/* ===== FRAME SANDWICH NODE ===== */
-.cv-frame-sandwich {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(0, 191, 165, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-sandwich-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(0, 191, 165, 0.12), rgba(0, 191, 165, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-sandwich-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-sandwich-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: #ddd;
-}
-
-.cv-sandwich-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(0, 191, 165, 0.2);
-  color: #00bfa5;
-  margin-left: auto;
-}
-
-.cv-sandwich-status {
-  font-size: 10px;
-  color: var(--status-color, #666);
-  padding: 2px 12px;
-}
-
+/* ===== FRAME SANDWICH NODE (body) ===== */
 .cv-sandwich-motion {
   padding: 4px 12px;
 }
@@ -2872,132 +2113,13 @@
   margin-bottom: 4px;
 }
 
-.cv-btn-sandwich {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #00bfa5, #009688);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-sandwich:hover:not(:disabled) {
-  background: linear-gradient(135deg, #1ad1b9, #00bfa5);
-}
-
-.cv-btn-sandwich:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-frame-sandwich .cv-delete-btn { top: 8px; right: 8px; }
-
 .cv-sandwich-tone:hover { background: rgba(0, 191, 165, 0.1); color: #aaa; }
 .cv-sandwich-tone.active { background: rgba(0, 191, 165, 0.2); border-color: rgba(0, 191, 165, 0.5); color: #00bfa5; }
 
-/* Frame Sandwich handle labels */
-.cv-frame-sandwich .react-flow__handle[data-handleid="first-in"]::after {
-  content: '1st';
-  position: absolute;
-  left: 8px;
-  font-size: 8px;
-  font-weight: 700;
-  color: #7ed957;
-  white-space: nowrap;
-}
-
-.cv-frame-sandwich .react-flow__handle[data-handleid="last-in"]::after {
-  content: 'Last';
-  position: absolute;
-  left: 8px;
-  font-size: 8px;
-  font-weight: 700;
-  color: #e8b830;
-  white-space: nowrap;
-}
-
-/* ===== REMOTION COMPOSITOR NODE ===== */
-.cv-remotion {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(78, 205, 196, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.cv-remotion-rendering { border-color: rgba(232, 93, 117, 0.5); }
-.cv-remotion-done { border-color: rgba(46, 204, 113, 0.4); }
-.cv-remotion-error { border-color: rgba(231, 76, 60, 0.5); }
-
-.cv-remotion-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(78, 205, 196, 0.12), rgba(78, 205, 196, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-
-.cv-remotion-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-
-.cv-remotion-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: #ddd;
-}
-
-.cv-remotion-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(78, 205, 196, 0.2);
-  color: #4ecdc4;
-  margin-left: auto;
-}
-
-.cv-remotion-status {
-  font-size: 10px;
-  color: var(--status-color, #666);
-  padding: 2px 12px;
-}
-
-.cv-btn-remotion {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #4ecdc4, #2dba8e);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.cv-btn-remotion:hover:not(:disabled) {
-  background: linear-gradient(135deg, #5fd9d1, #4ecdc4);
-}
-
-.cv-btn-remotion:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-remotion .cv-delete-btn { top: 8px; right: 8px; }
+/* ===== REMOTION COMPOSITOR NODE (body) =====
+   Shell/header/status/button chrome now comes from chrome/nodeChrome.css; the
+   per-status border tints are replaced by the .ns done/running states (done is
+   cyan, never green). Width lives in the residual-layout block. */
 
 .cv-remotion-actions {
   display: flex;
@@ -3032,70 +2154,15 @@
   padding: 4px 12px 6px;
 }
 
-/* ===== FFmpeg Color Grade Node ===== */
-.cv-ffmpeg-grade {
-  min-width: 340px;
-  max-width: 400px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(244, 162, 97, 0.3);
-  border-radius: 10px;
-  padding: 0;
-  overflow: hidden;
-}
-.cv-ffmpeg-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px 8px;
-  background: linear-gradient(135deg, rgba(244, 162, 97, 0.12), rgba(244, 162, 97, 0.04));
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-}
-.cv-ffmpeg-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-}
-.cv-ffmpeg-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: #ddd;
-}
-.cv-ffmpeg-badge {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(244, 162, 97, 0.2);
-  color: #f4a261;
-  margin-left: auto;
-}
+/* ===== FFmpeg Color Grade Node (body) =====
+   Shell/header/status/button chrome now comes from chrome/nodeChrome.css;
+   widths live in the residual-layout block. The preset row + slider classes
+   below stay SHARED with chroma-composite / chroma-stylize / chroma-motion. */
 .cv-ffmpeg-presets {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   padding: 6px 12px;
-}
-.cv-btn-ffmpeg {
-  width: calc(100% - 24px);
-  margin: 6px 12px 10px;
-  padding: 8px;
-  background: linear-gradient(135deg, #f4a261, #e76f51);
-  border: none;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 600;
-  font-size: 12px;
-  cursor: pointer;
-}
-.cv-btn-ffmpeg:hover:not(:disabled) {
-  filter: brightness(1.1);
-}
-.cv-btn-ffmpeg:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 .cv-ffmpeg-custom-badge {
   font-size: 9px;
@@ -3138,50 +2205,6 @@
 }
 
 /* ===== GPT IMAGE-2 NODE ===== */
-.cv-image2 {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(16, 163, 127, 0.4);
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-}
-.cv-image2-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(16, 163, 127, 0.25), rgba(16, 163, 127, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.cv-image2-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #10a37f);
-  box-shadow: 0 0 6px var(--status-color, #10a37f);
-  flex-shrink: 0;
-}
-.cv-image2-title {
-  color: #10a37f;
-  flex: 1;
-}
-.cv-image2-badge {
-  font-size: 9px;
-  font-weight: 500;
-  color: #999;
-  letter-spacing: 0.05em;
-  text-transform: none;
-}
 .cv-image2-prompt {
   margin: 0 12px;
   padding: 8px 10px;
@@ -3220,14 +2243,6 @@
 .cv-image2-upstream-text {
   color: var(--text);
   opacity: 0.9;
-}
-.cv-image2-controls {
-  display: flex;
-  gap: 6px;
-  padding: 0 12px;
-}
-.cv-image2-ar {
-  flex: 0 0 88px;
 }
 .cv-image2-toggle {
   flex: 1;
@@ -3313,98 +2328,8 @@
   border: 1px solid var(--border);
   cursor: pointer;
 }
-.cv-btn-image2 {
-  margin: 0 12px;
-  background: linear-gradient(90deg, #10a37f 0%, #0d8063 100%);
-  color: #fff;
-  border: none;
-  padding: 8px 14px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-.cv-btn-image2:hover:not(:disabled) {
-  opacity: 0.9;
-}
-.cv-btn-image2:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
 
 /* ===== QC GATE NODE ===== */
-.cv-qcgate {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid var(--verdict-color, rgba(139, 92, 246, 0.4));
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-  transition: border-color 0.2s;
-}
-.cv-qcgate-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.25), rgba(139, 92, 246, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.cv-qcgate-shield {
-  color: var(--verdict-color, #8b5cf6);
-  font-size: 14px;
-  flex-shrink: 0;
-}
-.cv-qcgate-title {
-  color: #8b5cf6;
-  flex: 1;
-}
-.cv-qcgate-badge {
-  font-size: 9px;
-  font-weight: 600;
-  color: #8b5cf6;
-  opacity: 0.7;
-  letter-spacing: 0.08em;
-}
-.cv-qcgate-mode {
-  display: flex;
-  gap: 4px;
-  padding: 0 12px;
-}
-.cv-qcgate-modebtn {
-  flex: 1;
-  padding: 4px 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: #999;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.cv-qcgate-modebtn:hover {
-  border-color: #8b5cf6;
-  color: #8b5cf6;
-}
-.cv-qcgate-modebtn.active {
-  background: rgba(139, 92, 246, 0.15);
-  border-color: #8b5cf6;
-  color: #c4b5fd;
-}
 .cv-qcgate-input {
   margin: 0 12px;
   padding: 6px 8px;
@@ -3662,51 +2587,9 @@
   padding: 4px 0;
 }
 
-/* ===== CHROMA MOTION NODE (Tier 2) ===== */
-.cv-chroma-motion {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(255, 20, 147, 0.45);
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-}
-.cv-chroma-motion-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(255, 20, 147, 0.25), rgba(255, 20, 147, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.cv-chroma-motion-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #ff1493);
-  box-shadow: 0 0 6px var(--status-color, #ff1493);
-  flex-shrink: 0;
-}
-.cv-chroma-motion-title {
-  color: #ff1493;
-  flex: 1;
-}
-.cv-chroma-motion-badge {
-  font-size: 9px;
-  font-weight: 500;
-  color: #999;
-  letter-spacing: 0.04em;
-  text-transform: none;
-}
+/* ===== CHROMA MOTION NODE (Tier 2 — body) =====
+   Shell/header/status/button chrome now comes from chrome/nodeChrome.css;
+   width + body stacking live in the residual-layout block. */
 .cv-chroma-motion-controls {
   display: flex;
   flex-direction: column;
@@ -3749,64 +2632,7 @@
   border: 1px solid var(--border);
   background: #000;
 }
-.cv-btn-chroma-motion {
-  margin: 0 12px;
-  background: linear-gradient(90deg, #ff1493 0%, #c71585 100%);
-  color: #fff;
-  border: none;
-  padding: 8px 14px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-}
-.cv-btn-chroma-motion:hover:not(:disabled) {
-  opacity: 0.9;
-}
-.cv-btn-chroma-motion:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 /* ===== HYPERFRAMES NODE ===== */
-.cv-hyperframes {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(0, 188, 212, 0.45);
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-}
-.cv-hyperframes-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(0, 188, 212, 0.25), rgba(0, 188, 212, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-hyperframes-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #00bcd4);
-  box-shadow: 0 0 6px var(--status-color, #00bcd4);
-  flex-shrink: 0;
-}
-.cv-hyperframes-title { color: #00bcd4; flex: 1; }
-.cv-hyperframes-badge {
-  font-size: 9px; font-weight: 500; color: #999;
-  letter-spacing: 0.04em; text-transform: none;
-}
 .cv-hyperframes-caption {
   margin: 0 12px; padding: 8px 10px;
   background: var(--bg); border: 1px solid var(--border);
@@ -3829,52 +2655,13 @@
   width: 100%; max-height: 260px; border-radius: 6px;
   border: 1px solid var(--border); background: #000;
 }
-.cv-btn-hyperframes {
-  margin: 0 12px;
-  background: linear-gradient(90deg, #00bcd4 0%, #0097a7 100%);
-  color: #fff; border: none;
-  padding: 8px 14px; border-radius: 6px;
-  font-size: 11px; font-weight: 600; letter-spacing: 0.05em;
-  cursor: pointer;
-}
-.cv-btn-hyperframes:hover:not(:disabled) { opacity: 0.9; }
-.cv-btn-hyperframes:disabled { opacity: 0.4; cursor: not-allowed; }
 
 /* ===== PIXEL FORGE NODE ===== */
-.cv-pixel-forge {
-  min-width: 280px;
-  max-width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid var(--node-accent, #f97316);
-  border-radius: 10px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-family: var(--font-mono);
-}
-.cv-pixel-forge-header {
-  display: flex; align-items: center; gap: 8px;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 8px;
-  margin: -4px -4px 0;
-}
-.cv-pixel-forge-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--status-color, #f97316);
-  box-shadow: 0 0 8px var(--status-color, #f97316);
-}
-.cv-pixel-forge-title {
-  flex: 1;
-  font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
-  color: var(--text);
-}
-.cv-pixel-forge-badge {
-  font-size: 9px; padding: 2px 6px; border-radius: 4px;
-  background: rgba(249, 115, 22, 0.15);
-  color: #f97316; border: 1px solid rgba(249, 115, 22, 0.4);
-  text-transform: uppercase; letter-spacing: 0.08em;
-}
+/* wave C: ns grammar — shell/header/button chrome from
+   chrome/nodeChrome.css; .ns-body owns the column layout the old
+   flex root provided. Body rows/pills/chips below stay. */
+.cv-pixel-forge.ns { width: 300px; }
+
 .cv-pixel-forge-row {
   display: flex; align-items: center; gap: 6px;
   flex-wrap: wrap;
@@ -3932,61 +2719,10 @@
   word-break: break-word;
   font-family: var(--font-mono);
 }
-.cv-btn-pixel-forge {
-  margin: 4px 0;
-  background: linear-gradient(90deg, #f97316 0%, #ea580c 100%);
-  color: #fff; border: none;
-  padding: 8px 14px; border-radius: 6px;
-  font-size: 11px; font-weight: 600; letter-spacing: 0.05em;
-  cursor: pointer;
-}
-.cv-btn-pixel-forge:hover:not(:disabled) { opacity: 0.9; }
-.cv-btn-pixel-forge:disabled { opacity: 0.4; cursor: not-allowed; }
-
 /* ===== 16-GAMI SPRITE FORGE NODE ===== */
-.cv-sprite-forge {
-  min-width: 340px;
-  max-width: 360px;
-  border: 1.5px solid rgba(160, 57, 46, 0.5);
-}
-.cv-sf-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: linear-gradient(90deg, rgba(160, 57, 46, 0.22), rgba(160, 57, 46, 0));
-  border-bottom: 1.5px solid rgba(160, 57, 46, 0.4);
-  margin-bottom: 8px;
-}
-.cv-sf-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #a0392e);
-  box-shadow: 0 0 8px var(--status-color, #a0392e);
-  flex-shrink: 0;
-}
-.cv-sf-title {
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  color: var(--text);
-}
-.cv-sf-badge {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  color: #d96b5f;
-  background: rgba(160, 57, 46, 0.14);
-  border: 1px solid rgba(160, 57, 46, 0.45);
-  padding: 2px 6px;
-  border-radius: 3px;
-  margin-left: auto;
-  text-transform: uppercase;
-}
 .cv-sf-tab-row {
   display: flex;
   gap: 4px;
-  padding: 0 10px 8px;
 }
 .cv-sf-tab {
   flex: 1;
@@ -4011,7 +2747,6 @@
 .cv-sf-row {
   display: flex;
   gap: 6px;
-  padding: 0 10px 8px;
   align-items: center;
 }
 .cv-sf-provider {
@@ -4041,7 +2776,6 @@
 .cv-sf-upstream {
   font-size: 10px;
   color: #6dba6d;
-  padding: 4px 12px 8px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -4057,12 +2791,10 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 0 10px 8px;
   max-height: 460px;
   overflow-y: auto;
 }
 .cv-sf-shared {
-  padding: 0 10px 8px;
   border-top: 1px dashed rgba(255, 255, 255, 0.06);
   padding-top: 8px;
 }
@@ -4099,21 +2831,6 @@
   padding: 4px 0;
   border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
 }
-.cv-btn-sprite-forge {
-  margin: 4px 10px;
-  background: linear-gradient(90deg, #a0392e 0%, #c84a3a 100%);
-  color: #fff;
-  border: none;
-  padding: 8px 14px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-}
-.cv-btn-sprite-forge:hover:not(:disabled) { opacity: 0.9; }
-.cv-btn-sprite-forge:disabled { opacity: 0.4; cursor: not-allowed; }
-.cv-sf-preview-btn { margin: 0 10px 8px; }
 .cv-sf-error {
   padding: 6px 12px;
   font-size: 11px;
@@ -4137,7 +2854,7 @@
   flex-wrap: wrap;
 }
 .cv-sf-prompt-box {
-  margin: 0 10px 8px;
+  margin: 0;
   padding: 8px;
   background: rgba(0, 0, 0, 0.32);
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -4310,43 +3027,6 @@
 }
 
 /* ===== B-ROLL NODE ===== */
-.cv-broll {
-  min-width: 320px;
-  max-width: 380px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(255, 149, 0, 0.45);
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-}
-.cv-broll-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(255, 149, 0, 0.25), rgba(255, 149, 0, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-broll-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #ff9500);
-  box-shadow: 0 0 6px var(--status-color, #ff9500);
-  flex-shrink: 0;
-}
-.cv-broll-title { color: #ff9500; flex: 1; }
-.cv-broll-badge {
-  font-size: 9px; font-weight: 500; color: #999;
-  letter-spacing: 0.04em; text-transform: none;
-}
 .cv-broll-inputs {
   display: flex; flex-direction: column; gap: 4px;
   padding: 0 12px;
@@ -4377,23 +3057,6 @@
   border: 1px solid var(--border); border-radius: 4px;
   padding: 2px 6px; font-size: 11px;
 }
-.cv-btn-broll-suggest, .cv-btn-broll-render {
-  margin: 0 12px;
-  background: linear-gradient(135deg, #ff9500, #ff6b00);
-  color: #fff;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.cv-btn-broll-suggest:disabled, .cv-btn-broll-render:disabled {
-  opacity: 0.4; cursor: not-allowed;
-  background: #333; color: #777;
-}
 .cv-broll-plan {
   margin: 0 12px;
   display: flex; flex-direction: column; gap: 6px;
@@ -4422,14 +3085,6 @@
 }
 .cv-broll-result a { color: #ff9500; text-decoration: none; }
 .cv-broll-result a:hover { text-decoration: underline; }
-.cv-broll-copy {
-  background: transparent; color: var(--text-muted);
-  border: 1px solid var(--border);
-  border-radius: 4px; padding: 3px 8px;
-  font-size: 10px; cursor: pointer;
-  margin-left: auto;
-}
-.cv-broll-copy:hover { color: #ff9500; border-color: #ff9500; }
 .cv-broll-error {
   margin: 0 12px;
   padding: 6px 10px;
@@ -4442,68 +3097,6 @@
 }
 
 /* ===== VIDEO SOURCE NODE ===== */
-.cv-video-source {
-  min-width: 320px;
-  max-width: 380px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(59, 130, 246, 0.45);
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-}
-.cv-video-source-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(59, 130, 246, 0.25), rgba(59, 130, 246, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-video-source-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #3b82f6);
-  box-shadow: 0 0 6px var(--status-color, #3b82f6);
-  flex-shrink: 0;
-}
-.cv-video-source-title { color: #3b82f6; flex: 1; }
-.cv-video-source-badge {
-  font-size: 9px; font-weight: 500; color: #999;
-  letter-spacing: 0.04em; text-transform: none;
-}
-.cv-video-source-modes {
-  display: flex; gap: 4px;
-  padding: 0 12px;
-}
-.cv-video-source-mode {
-  flex: 1;
-  background: var(--bg);
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 5px 8px;
-  font-size: 10px;
-  cursor: pointer;
-  text-transform: capitalize;
-  letter-spacing: 0.02em;
-}
-.cv-video-source-mode.active {
-  background: rgba(59, 130, 246, 0.18);
-  border-color: #3b82f6;
-  color: #3b82f6;
-  font-weight: 700;
-}
-.cv-video-source-mode:hover:not(.active) {
-  border-color: rgba(59, 130, 246, 0.5);
-}
 .cv-video-source-input {
   margin: 0 12px;
   padding: 7px 10px;
@@ -4529,35 +3122,6 @@
   padding: 4px 8px;
   font-style: normal;
 }
-.cv-video-source-rescan {
-  margin: 0 12px;
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 4px 8px;
-  font-size: 10px;
-  cursor: pointer;
-  align-self: flex-start;
-}
-.cv-video-source-rescan:hover {
-  color: #3b82f6;
-  border-color: #3b82f6;
-}
-.cv-btn-video-source {
-  margin: 0 12px;
-  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-  color: #fff;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.cv-btn-video-source:hover { opacity: 0.9; }
 .cv-video-source-published {
   margin: 0 12px;
   padding: 6px 10px;
@@ -4575,43 +3139,6 @@
 }
 
 /* ===== CARTESIAN COMPOSER NODE ===== */
-.cv-cartesian {
-  min-width: 360px;
-  max-width: 420px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(168, 85, 247, 0.45);
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-}
-.cv-cartesian-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(168, 85, 247, 0.25), rgba(168, 85, 247, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-cartesian-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #a855f7);
-  box-shadow: 0 0 6px var(--status-color, #a855f7);
-  flex-shrink: 0;
-}
-.cv-cartesian-title { color: #a855f7; flex: 1; }
-.cv-cartesian-badge {
-  font-size: 9px; font-weight: 500; color: #999;
-  letter-spacing: 0.04em; text-transform: none;
-}
 .cv-cartesian-baseinfo {
   display: flex; align-items: center; gap: 8px;
   padding: 0 12px;
@@ -4943,80 +3470,6 @@
 .cv-cartesian-grid input:focus,
 .cv-cartesian-grid select:focus { border-color: #a855f7; }
 
-.cv-cartesian-add {
-  margin: 0 12px;
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px dashed var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 11px;
-  cursor: pointer;
-}
-.cv-cartesian-add:hover {
-  color: #a855f7;
-  border-color: #a855f7;
-}
-.cv-cartesian-zone-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin: 0 12px;
-}
-.cv-cartesian-zone-actions .cv-cartesian-add { margin: 0; flex: 1; }
-.cv-cartesian-resequence {
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 11px;
-  cursor: pointer;
-}
-.cv-cartesian-resequence:hover:not(:disabled) {
-  color: #a855f7;
-  border-color: #a855f7;
-}
-.cv-cartesian-resequence:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.cv-cartesian-syncpool {
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 11px;
-  cursor: pointer;
-}
-.cv-cartesian-syncpool:hover:not(:disabled) {
-  color: #14b8a6;
-  border-color: #14b8a6;
-}
-.cv-cartesian-syncpool:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.cv-btn-cartesian {
-  margin: 0 12px;
-  background: linear-gradient(135deg, #a855f7, #7c3aed);
-  color: #fff;
-  border: none;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.cv-btn-cartesian:disabled {
-  opacity: 0.4; cursor: not-allowed;
-  background: #333; color: #777;
-}
-
 .cv-cartesian-result {
   margin: 0 12px;
   font-size: 11px;
@@ -5073,58 +3526,7 @@
 .cv-cartesian-input-source:focus { border-color: #14b8a6; }
 
 /* ===== ASSET SEQUENCE NODE ===== */
-.cv-asset-sequence {
-  min-width: 320px;
-  max-width: 380px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(20, 184, 166, 0.45);
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-}
-
 /* ===== MOTION BAKE — script → per-beat motion graphics → asset pool ===== */
-.cv-motion-bake {
-  min-width: 360px;
-  max-width: 420px;
-  background: var(--bg-panel);
-  border: 1.5px solid rgba(126, 217, 87, 0.45);
-  border-radius: 10px;
-  color: var(--text);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 0 12px 0;
-  overflow: hidden;
-}
-.cv-motion-bake-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(126, 217, 87, 0.25), rgba(126, 217, 87, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-motion-bake-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #7ed957);
-  box-shadow: 0 0 6px var(--status-color, #7ed957);
-  flex-shrink: 0;
-}
-.cv-motion-bake-title { color: #7ed957; flex: 1; }
-.cv-motion-bake-badge {
-  font-size: 9px; font-weight: 500; color: #999;
-  letter-spacing: 0.04em; text-transform: none;
-}
 .cv-motion-bake-baseinfo {
   display: flex; align-items: center; gap: 8px;
   padding: 0 12px;
@@ -5174,24 +3576,6 @@
   color: var(--text);
   letter-spacing: 0.04em;
 }
-.cv-btn-motion-bake-plan,
-.cv-btn-motion-bake-render {
-  margin: 0 12px;
-  padding: 8px 12px;
-  border: none;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  color: #fff;
-  background: linear-gradient(180deg, rgba(126, 217, 87, 1), rgba(108, 187, 75, 1));
-  transition: filter 0.1s, opacity 0.1s;
-}
-.cv-btn-motion-bake-plan:hover:not(:disabled),
-.cv-btn-motion-bake-render:hover:not(:disabled) { filter: brightness(1.1); }
-.cv-btn-motion-bake-plan:disabled,
-.cv-btn-motion-bake-render:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .cv-motion-bake-beats {
   display: flex; flex-direction: column; gap: 5px;
@@ -5275,30 +3659,6 @@
   font-size: 11px;
   color: #e74c3c;
   word-break: break-word;
-}
-.cv-asset-sequence-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(20, 184, 166, 0.25), rgba(20, 184, 166, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-asset-sequence-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #14b8a6);
-  box-shadow: 0 0 6px var(--status-color, #14b8a6);
-  flex-shrink: 0;
-}
-.cv-asset-sequence-title { color: #14b8a6; flex: 1; }
-.cv-asset-sequence-badge {
-  font-size: 9px; font-weight: 500; color: #999;
-  letter-spacing: 0.04em; text-transform: none;
 }
 
 .cv-asset-sequence-script-bar {
@@ -5407,59 +3767,15 @@
 }
 .cv-asset-sequence-remove:hover { color: #e74c3c; }
 
-.cv-asset-sequence-add {
-  margin: 0 12px;
-  background: transparent;
-  color: var(--text-muted);
-  border: 1px dashed var(--border);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 11px;
-  cursor: pointer;
-}
-.cv-asset-sequence-add:hover {
-  color: #14b8a6;
-  border-color: #14b8a6;
-}
-
 /* ============================================================
    SKYFRAME PICKER NODE — Blotato-style minimalist aesthetic.
-   Yellow #FFD24A is the brand accent (Skyframe hero color).
    Flat layout, mono inputs, compact padding, no nested cards.
+   wave C: shell/header/counter/button chrome from chrome/nodeChrome.css.
+   Yellow #FFD24A stays the accent via --node-accent.
    ============================================================ */
-.cv-skyframe-picker {
-  min-width: 240px;
-  max-width: 280px;
-  padding: 0;
-  overflow: visible;
-  border-color: var(--status-color, var(--border));
-}
+.cv-skyframe-picker { width: 240px; }
 
-.cv-skyframe-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #FFD24A;
-}
-.cv-skyframe-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  flex-shrink: 0;
-}
-.cv-skyframe-counter {
-  margin-left: auto;
-  font-size: 9px;
-  font-weight: 500;
-  color: var(--text-muted);
-  letter-spacing: 0.04em;
-  font-family: var(--mono);
-}
+.cv-skyframe-picker .ns-actions { margin: 4px 12px 10px; }
 
 .cv-skyframe-slots {
   display: flex;
@@ -5617,40 +3933,6 @@
 }
 .cv-skyframe-btn-slot:disabled { opacity: 0.4; cursor: not-allowed; }
 
-.cv-skyframe-add {
-  margin: 0 14px 6px;
-  background: transparent;
-  color: var(--text-muted);
-  border: none;
-  padding: 4px 0;
-  font-size: 10px;
-  font-family: var(--mono);
-  cursor: pointer;
-  text-align: left;
-}
-.cv-skyframe-add:hover { color: #FFD24A; }
-
-.cv-skyframe-btn-all {
-  margin: 4px 10px 10px;
-  width: calc(100% - 20px);
-  background: #FFD24A;
-  border: none;
-  color: #000;
-  padding: 7px 10px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.cv-skyframe-btn-all:hover:not(:disabled) { background: #FFE07A; }
-.cv-skyframe-btn-all:disabled {
-  background: var(--bg-card);
-  color: var(--text-muted);
-  cursor: not-allowed;
-}
-
 /* ============================================================
    HANDLE TOOLTIP — hover overlay on a Handle. Slight shadow
    for depth, mono font matching node interior. Reusable across
@@ -5675,34 +3957,14 @@
    COMMAND RUNNER NODE — Block 2 of the endgame build plan.
    Tier-1 shell exec with live SSE-streamed output. Terminal
    green #4ade80 accent — distinct from Motion Bake's leaf
-   green and Skyframe's hero yellow. Same Blotato-aligned
-   minimalist scaffold (mono, compact, flat).
+   green and Skyframe's hero yellow. Shell/header/button chrome comes from
+   chrome/nodeChrome.css (wave C); the cv-cmd-exit badge system and the
+   mono output pane stay.
    ============================================================ */
-.cv-cmd-runner {
-  min-width: 280px;
-  max-width: 320px;
-  padding: 0;
-  overflow: visible;
-  border-color: var(--status-color, var(--border));
-}
+.cv-cmd-runner { width: 300px; }
 
-.cv-cmd-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #4ade80;
-}
-.cv-cmd-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  flex-shrink: 0;
-}
+.cv-cmd-runner .ns-actions { margin: 8px 14px 12px; }
+
 .cv-cmd-exit {
   margin-left: auto;
   font-size: 9px;
@@ -5721,18 +3983,9 @@
   color: #e74c3c;
   background: rgba(231, 76, 60, 0.12);
 }
-.cv-cmd-exit-running {
-  color: #4ade80;
-  background: rgba(74, 222, 128, 0.12);
-  animation: cv-cmd-pulse 1.2s ease-in-out infinite;
-}
 .cv-cmd-exit-killed {
   color: #FFD24A;
   background: rgba(255, 210, 74, 0.12);
-}
-@keyframes cv-cmd-pulse {
-  0%, 100% { opacity: 0.7; }
-  50% { opacity: 1; }
 }
 
 .cv-cmd-field {
@@ -5793,51 +4046,6 @@
   to { visibility: hidden; }
 }
 
-.cv-cmd-buttons {
-  display: flex;
-  gap: 6px;
-  padding: 8px 14px 12px;
-}
-.cv-cmd-btn {
-  flex: 1;
-  padding: 6px 10px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  font-family: var(--sans);
-  cursor: pointer;
-  border: none;
-}
-.cv-cmd-btn-run {
-  background: #4ade80;
-  color: #000;
-}
-.cv-cmd-btn-run:hover:not(:disabled) { background: #6ee7a0; }
-.cv-cmd-btn-run:disabled {
-  background: var(--bg-card);
-  color: var(--text-muted);
-  cursor: not-allowed;
-}
-.cv-cmd-btn-stop {
-  background: #e74c3c;
-  color: #fff;
-}
-.cv-cmd-btn-stop:hover { background: #ef6655; }
-.cv-cmd-btn-clear {
-  flex: 0 0 auto;
-  padding: 6px 12px;
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-.cv-cmd-btn-clear:hover:not(:disabled) {
-  color: var(--text);
-  border-color: var(--text-muted);
-}
-.cv-cmd-btn-clear:disabled { opacity: 0.4; cursor: not-allowed; }
-
 /* Wire indicator (Block 4) — shown above the command input when an upstream
    node is connected to context-in. Lets the operator pick how to feed the
    wire content into the spawned process: stdin / preamble / wire-buffer file. */
@@ -5889,59 +4097,16 @@
    Real PTY shell (node-pty + xterm.js + ws). Emerald #10b981
    accent — slightly darker than Command Runner's mint, signals
    "more powerful sibling" without departing the green family.
+   wave C: shell/header/status/button chrome from chrome/nodeChrome.css;
+   the xterm pane + error strip below stay.
    ============================================================ */
 .cv-terminal {
+  /* deliberately-wide: xterm needs real columns — exempt from the width scale. */
   min-width: 480px;
   max-width: 720px;
-  padding: 0;
-  overflow: visible;
-  border-color: var(--status-color, var(--border));
 }
 
-.cv-terminal-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #10b981;
-}
-.cv-terminal-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  flex-shrink: 0;
-}
-.cv-terminal-stat {
-  margin-left: auto;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: lowercase;
-  font-family: var(--mono);
-  padding: 2px 6px;
-  border-radius: 3px;
-}
-.cv-terminal-stat-idle,
-.cv-terminal-stat-disconnected {
-  color: var(--text-muted);
-  background: transparent;
-}
-.cv-terminal-stat-connecting {
-  color: #FFD24A;
-  background: rgba(255, 210, 74, 0.12);
-}
-.cv-terminal-stat-connected {
-  color: #10b981;
-  background: rgba(16, 185, 129, 0.14);
-}
-.cv-terminal-stat-error {
-  color: #e74c3c;
-  background: rgba(231, 76, 60, 0.12);
-}
+.cv-terminal .ns-actions { margin: 0 14px 12px; }
 
 .cv-terminal-err {
   margin: 0 14px 6px;
@@ -5971,77 +4136,30 @@
   background: #0a0a0f !important;
 }
 
-.cv-terminal-btn-restart {
-  margin: 0 14px 12px;
-  width: calc(100% - 28px);
-  background: transparent;
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  color: #10b981;
-  padding: 5px 8px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-family: var(--mono);
-  letter-spacing: 0.04em;
-  cursor: pointer;
-}
-.cv-terminal-btn-restart:hover {
-  background: rgba(16, 185, 129, 0.1);
-}
-
 /* ============================================================
    SUNO NODE — Block 6 of the endgame build plan.
    Music gen via kie.ai. Orange #fb923c accent — distinct from
    Substrate green family (Command Runner mint, Terminal emerald)
    to signal the audio/creative output category vs exec.
+   wave C: suno + its four former class-squatters (bokeh / audio-viz /
+   script-pinner / postiz) all speak the ns grammar now; header/dot/stat/btn
+   chrome rules were harvested. The .cv-suno-* BODY rules below stay — suno
+   still uses them, and the ex-squatters keep sharing the field/wire/err/
+   result body vocabulary.
    ============================================================ */
-.cv-suno {
-  min-width: 280px;
-  max-width: 340px;
-  padding: 0;
-  overflow: visible;
-  border-color: var(--status-color, var(--border));
-}
+.cv-suno.ns { width: 300px; }
+.cv-postiz.ns { width: 300px; }
+.cv-bokeh.ns,
+.cv-audio-viz.ns { width: 360px; }
+.cv-script-pinner.ns { width: 420px; }
 
-.cv-suno-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #fb923c;
-}
-.cv-suno-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  flex-shrink: 0;
-}
-.cv-suno-stat {
-  margin-left: auto;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: lowercase;
-  font-family: var(--mono);
-  padding: 2px 6px;
-  border-radius: 3px;
-}
-.cv-suno-stat-running {
-  color: #fb923c;
-  background: rgba(251, 146, 60, 0.12);
-  animation: cv-cmd-pulse 1.2s ease-in-out infinite;
-}
-.cv-suno-stat-done {
-  color: #00FFFF;
-  background: rgba(0, 255, 255, 0.1);
-}
-.cv-suno-stat-error {
-  color: #e74c3c;
-  background: rgba(231, 76, 60, 0.12);
-}
+.cv-suno.ns .ns-header,
+.cv-postiz.ns .ns-header,
+.cv-bokeh.ns .ns-header,
+.cv-audio-viz.ns .ns-header,
+.cv-script-pinner.ns .ns-header { margin-bottom: 4px; }
+
+.cv-suno.ns .ns-actions { margin: 6px 14px 12px; }
 
 .cv-suno-wire {
   margin: 0 14px 4px;
@@ -6187,66 +4305,16 @@
 }
 .cv-suno-link:hover { color: #fb923c; }
 
-.cv-suno-btn {
-  margin: 8px 14px 12px;
-  width: calc(100% - 28px);
-  background: #fb923c;
-  border: none;
-  color: #000;
-  padding: 7px 10px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.cv-suno-btn:hover:not(:disabled) { background: #fdba74; }
-.cv-suno-btn:disabled {
-  background: var(--bg-card);
-  color: var(--text-muted);
-  cursor: not-allowed;
-}
-
 /* ============================================================
    MIND WIRE NODE — Block 7 of the endgame build plan.
    Voice memos / Maestro logs / Obsidian notes / freeform paste
    as canvas-wireable text. Sky #38bdf8 accent — calm, "thinking"
    color, distinct from the other Substrate node hues.
+   wave C: ns grammar; body rules below stay.
    ============================================================ */
-.cv-mindwire {
-  min-width: 280px;
-  max-width: 380px;
-  padding: 0;
-  overflow: visible;
-  border-color: var(--status-color, var(--border));
-}
+.cv-mindwire.ns { width: 300px; }
 
-.cv-mindwire-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #38bdf8;
-}
-.cv-mindwire-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  flex-shrink: 0;
-}
-.cv-mindwire-stat {
-  margin-left: auto;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-  font-family: var(--mono);
-}
+.cv-mindwire.ns .ns-header { margin-bottom: 4px; }
 
 .cv-mindwire-source-row {
   display: flex;
@@ -6304,23 +4372,6 @@
 .cv-mindwire-file-row {
   align-items: stretch;
 }
-.cv-mindwire-btn-load {
-  background: transparent;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  color: #38bdf8;
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-family: var(--mono);
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.cv-mindwire-btn-load:hover:not(:disabled) {
-  background: rgba(56, 189, 248, 0.1);
-}
-.cv-mindwire-btn-load:disabled { opacity: 0.4; cursor: not-allowed; }
-
 .cv-mindwire-file-meta {
   margin: 0 14px 4px;
   font-family: var(--mono);
@@ -6370,15 +4421,10 @@
 /* Primary-action buttons: yellow glow on hover, no color shift.
    The gradient stays gold/purple/teal as before — the SHADOW
    is what carries the Skyframe accent. */
-.cv-btn-cartesian:hover:not(:disabled),
-.cv-btn-gami:hover:not(:disabled),
 .cv-btn-render:hover:not(:disabled),
 .cv-niche-gen-btn:hover:not(:disabled),
 .cv-ugc-gen-btn:hover:not(:disabled),
-.cv-frame-sandwich-btn:hover:not(:disabled),
-.cv-image-two-btn:hover:not(:disabled),
-.cv-blotato-btn:hover:not(:disabled),
-.cv-kie-img2vid-btn:hover:not(:disabled) {
+.cv-image-two-btn:hover:not(:disabled) {
   box-shadow:
     0 0 0 1px var(--sky-yellow-glow),
     0 0 14px var(--sky-yellow-glow);
@@ -6388,13 +4434,9 @@
    the JS swap. Add a soft glow ring around them so the cyan reads
    as a deliberate completion signal, not a flat dot. */
 .cv-status-dot,
-.cv-cartesian-dot,
 .cv-niche-gen-dot,
 .cv-ugc-gen-dot,
-.cv-image-two-dot,
-.cv-blotato-dot,
-.cv-frame-sandwich-dot,
-.cv-kie-img2vid-dot {
+.cv-image-two-dot {
   transition: box-shadow 220ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -6404,13 +4446,9 @@
    `.is-done` set on the parent node, but this CSS works for any
    dot whose color is already cyan via JS. */
 [style*="--status-color: #00FFFF"] .cv-status-dot,
-[style*="--status-color: #00FFFF"] .cv-cartesian-dot,
 [style*="--status-color: #00FFFF"] .cv-niche-gen-dot,
 [style*="--status-color: #00FFFF"] .cv-ugc-gen-dot,
-[style*="--status-color: #00FFFF"] .cv-image-two-dot,
-[style*="--status-color: #00FFFF"] .cv-blotato-dot,
-[style*="--status-color: #00FFFF"] .cv-frame-sandwich-dot,
-[style*="--status-color: #00FFFF"] .cv-kie-img2vid-dot {
+[style*="--status-color: #00FFFF"] .cv-image-two-dot {
   box-shadow: 0 0 8px var(--sky-cyan-glow), 0 0 2px #00FFFF;
 }
 
@@ -6434,49 +4472,13 @@
 
 /* ===== PRD MAKER NODES (lens / prompt card / chat) ===== */
 
-.cv-prd-lens {
-  width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid var(--node-accent, #a855f7);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.cv-prd-lens-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--node-accent) 25%, transparent), color-mix(in srgb, var(--node-accent) 5%, transparent));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-prd-lens-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  box-shadow: 0 0 6px var(--status-color, #555);
-  flex-shrink: 0;
-}
-.cv-prd-lens-title { flex: 1; }
-.cv-prd-lens-badge {
-  font-size: 9px;
-  font-weight: 500;
-  color: var(--text-muted, #999);
-  text-transform: none;
-  letter-spacing: 0.04em;
-}
 .cv-prd-lens-desc {
-  padding: 8px 14px 0;
   font-size: 10.5px;
   color: var(--text-muted, #999);
   font-style: italic;
 }
 .cv-prd-lens-textarea {
-  margin: 8px 14px;
-  width: calc(100% - 28px);
+  width: 100%;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -6489,86 +4491,14 @@
   outline: none;
   min-height: 140px;
   max-height: 420px;
+  box-sizing: border-box;
 }
 .cv-prd-lens-textarea:focus { border-color: var(--node-accent); }
-.cv-prd-lens-actions {
-  display: flex;
-  gap: 6px;
-  padding: 0 14px 12px;
-}
-.cv-prd-lens-btn {
-  flex: 1;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 5px 8px;
-  font-size: 10px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-.cv-prd-lens-btn:hover:not(:disabled) {
-  border-color: var(--node-accent);
-  background: color-mix(in srgb, var(--node-accent) 8%, var(--bg));
-}
-.cv-prd-lens-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.cv-prd-lens-btn-danger:hover:not(:disabled) {
-  border-color: #e74c3c;
-  background: rgba(231, 76, 60, 0.08);
-  color: #e74c3c;
-}
-
-/* Enhance button — prominent gradient using the lens's accent color so each
-   lens has its own variant; the gradient signals "this is the AI action,
-   not a static utility." Sits above the bottom action row. */
-/* AI-action button row — Enhance + Craft side by side. The container owns the
-   horizontal padding so each button can be flex: 1 without per-button margin math. */
-.cv-prd-lens-aibtns {
-  display: flex;
-  gap: 6px;
-  padding: 0 14px 8px;
-}
-.cv-prd-lens-btn-enhance {
-  flex: 1;
-  display: block;
-  padding: 8px 12px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: linear-gradient(90deg, var(--node-accent), color-mix(in srgb, var(--node-accent) 70%, #000));
-  color: #0a0a0f;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: filter 0.15s, opacity 0.15s;
-}
-.cv-prd-lens-btn-enhance:hover:not(:disabled) { filter: brightness(1.12); }
-.cv-prd-lens-btn-enhance:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-/* Craft button — sister of Enhance. Same gradient shape, cyan accent signals
-   "different AI action" (generate from guided Qs vs sharpen existing text). */
-.cv-prd-lens-btn-craft {
-  flex: 1;
-  display: block;
-  padding: 8px 12px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: linear-gradient(90deg, #06b6d4, #0891b2);
-  color: #0a0a0f;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: filter 0.15s, opacity 0.15s;
-}
-.cv-prd-lens-btn-craft:hover:not(:disabled) { filter: brightness(1.12); }
-.cv-prd-lens-btn-craft:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+/* Clear rides the ns ghost grammar; danger tint on hover only */
+.ns-btn.cv-prd-lens-btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  color: var(--danger);
 }
 
 /* Craft form — replaces the lens textarea + Enhance/Craft row when mode is
@@ -6578,7 +4508,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 4px 14px 12px;
 }
 .cv-prd-lens-craft-q {
   display: flex;
@@ -6609,45 +4538,10 @@
 .cv-prd-lens-craft-textarea:focus { border-color: var(--node-accent); }
 .cv-prd-lens-craft-textarea::placeholder { color: var(--text-muted, #6a6a76); font-style: italic; }
 .cv-prd-lens-craft-textarea:disabled { opacity: 0.55; cursor: not-allowed; }
-.cv-prd-lens-craft-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 4px;
-}
-.cv-prd-lens-craft-actions .cv-prd-lens-btn {
-  flex: 0 0 auto;
-  padding: 6px 12px;
-}
-.cv-prd-lens-craft-actions .cv-prd-lens-btn-craft {
-  flex: 1;
-  padding: 6px 12px;
-}
-
-/* Undo enhance — ghost button, sits below the Enhance button when prevContent
-   exists. Sky-blue accent so it's clearly a "rewind" affordance, not a
-   competing action. Disappears when the operator manually edits the textarea. */
-.cv-prd-lens-btn-undo {
-  display: block;
-  width: calc(100% - 28px);
-  margin: 0 14px 8px;
-  padding: 6px 10px;
-  font-size: 10.5px;
-  background: var(--bg);
-  color: #0ea5e9;
-  border: 1px solid rgba(14, 165, 233, 0.4);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-.cv-prd-lens-btn-undo:hover {
-  border-color: #0ea5e9;
-  background: rgba(14, 165, 233, 0.08);
-}
 
 /* Enhance error — small inline error block, only renders when the API call
    fails. Cleared when the operator types again. */
 .cv-prd-lens-error {
-  margin: 0 14px 8px;
   padding: 6px 10px;
   background: rgba(231, 76, 60, 0.1);
   border: 1px solid rgba(231, 76, 60, 0.4);
@@ -6658,49 +4552,13 @@
 }
 
 /* PRD Prompt Card — read-only synthesis prompt */
-.cv-prd-prompt {
-  width: 360px;
-  background: var(--bg-panel);
-  border: 1.5px solid #0ea5e9;
-  border-radius: 10px;
-  overflow: hidden;
-}
-.cv-prd-prompt-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(14, 165, 233, 0.25), rgba(14, 165, 233, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-prd-prompt-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #0ea5e9);
-  box-shadow: 0 0 6px var(--status-color, #0ea5e9);
-  flex-shrink: 0;
-}
-.cv-prd-prompt-title { color: #0ea5e9; flex: 1; }
-.cv-prd-prompt-badge {
-  font-size: 9px;
-  font-weight: 500;
-  color: var(--text-muted, #999);
-  text-transform: none;
-  letter-spacing: 0.04em;
-}
 .cv-prd-prompt-desc {
-  padding: 8px 14px 0;
   font-size: 10.5px;
   color: var(--text-muted, #999);
   font-style: italic;
 }
 .cv-prd-prompt-textarea {
-  margin: 8px 14px;
-  width: calc(100% - 28px);
+  width: 100%;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -6715,45 +4573,15 @@
   outline: none;
   white-space: pre-wrap;
   word-break: break-word;
+  box-sizing: border-box;
 }
 .cv-prd-prompt-textarea:focus { border-color: #0ea5e9; }
-.cv-prd-prompt-actions {
-  display: flex;
-  gap: 6px;
-  margin: 0 14px 12px;
-}
-.cv-prd-prompt-btn {
-  flex: 1;
-  background: linear-gradient(90deg, #0ea5e9, #0284c7);
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.15s, opacity 0.15s;
-}
-.cv-prd-prompt-btn:hover:not(:disabled) { filter: brightness(1.1); }
-.cv-prd-prompt-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.cv-prd-prompt-btn-ghost {
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-.cv-prd-prompt-btn-ghost:hover:not(:disabled) {
-  background: var(--bg);
-  border-color: #0ea5e9;
-  color: #0ea5e9;
-  filter: none;
-}
 
 /* PRD Chat — custom prompt wired indicator */
 .cv-prd-chat-prompt-bar {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 8px 14px 0;
   padding: 6px 10px;
   background: rgba(14, 165, 233, 0.08);
   border: 1px solid rgba(14, 165, 233, 0.3);
@@ -6773,42 +4601,7 @@
 }
 
 /* PRD Chat — model picker + key inputs + lens summary + generate + output */
-.cv-prd-chat {
-  width: 380px;
-  background: var(--bg-panel);
-  border: 1.5px solid #f59e0b;
-  border-radius: 10px;
-  overflow: hidden;
-}
-.cv-prd-chat-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.25), rgba(245, 158, 11, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-prd-chat-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  box-shadow: 0 0 6px var(--status-color, #555);
-  flex-shrink: 0;
-}
-.cv-prd-chat-title { color: #f59e0b; flex: 1; }
-.cv-prd-chat-badge {
-  font-size: 9px;
-  font-weight: 500;
-  color: var(--text-muted, #999);
-  text-transform: none;
-  letter-spacing: 0.04em;
-}
 .cv-prd-chat-section {
-  padding: 10px 14px 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -6863,7 +4656,6 @@
 }
 .cv-prd-chat-keyinput:focus { border-color: #f59e0b; }
 .cv-prd-chat-lens-summary {
-  padding: 10px 14px 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -6899,28 +4691,7 @@
 .cv-prd-chat-lens-pill-missing {
   opacity: 0.45;
 }
-.cv-prd-chat-generate {
-  margin: 12px 14px 0;
-  width: calc(100% - 28px);
-  background: linear-gradient(90deg, #f59e0b, #d97706);
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 10px 14px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: filter 0.15s, opacity 0.15s;
-}
-.cv-prd-chat-generate:hover:not(:disabled) { filter: brightness(1.1); }
-.cv-prd-chat-generate:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
 .cv-prd-chat-output {
-  margin: 12px 14px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -6938,16 +4709,6 @@
   letter-spacing: 0.05em;
   color: var(--text);
 }
-.cv-prd-chat-output-copy {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 10px;
-  cursor: pointer;
-}
-.cv-prd-chat-output-copy:hover { border-color: #f59e0b; color: #f59e0b; }
 .cv-prd-chat-output-pre {
   margin: 0;
   padding: 10px;
@@ -6962,7 +4723,6 @@
   word-break: break-word;
 }
 .cv-prd-chat-error {
-  margin: 8px 14px 12px;
   padding: 8px 10px;
   background: rgba(231, 76, 60, 0.1);
   border: 1px solid rgba(231, 76, 60, 0.4);
@@ -6974,45 +4734,10 @@
 
 /* ===== POP BEATS NODE ===== */
 
-.cv-pop-beats {
-  width: 320px;
-  background: var(--bg-panel);
-  border: 1.5px solid #a3e635;
-  border-radius: 10px;
-  overflow: hidden;
-}
-.cv-pop-beats-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(163, 230, 53, 0.25), rgba(163, 230, 53, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-pop-beats-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  box-shadow: 0 0 6px var(--status-color, #555);
-  flex-shrink: 0;
-}
-.cv-pop-beats-title { color: #a3e635; flex: 1; }
-.cv-pop-beats-badge {
-  font-size: 9px;
-  font-weight: 500;
-  color: var(--text-muted, #999);
-  text-transform: none;
-  letter-spacing: 0.04em;
-}
 .cv-pop-beats-input-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px 0;
   font-size: 10.5px;
   color: var(--text-muted, #999);
 }
@@ -7028,15 +4753,13 @@
 }
 .cv-pop-beats-label {
   display: block;
-  padding: 8px 14px 4px;
   font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted, #999);
 }
 .cv-pop-beats-textarea {
-  margin: 0 14px;
-  width: calc(100% - 28px);
+  width: 100%;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -7048,58 +4771,14 @@
   resize: vertical;
   outline: none;
   min-height: 60px;
+  box-sizing: border-box;
 }
 .cv-pop-beats-textarea:focus { border-color: #a3e635; }
-.cv-pop-beats-sounds {
-  display: flex;
-  gap: 6px;
-  padding: 0 14px;
-}
-.cv-pop-beats-sound {
-  flex: 1;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 6px 8px;
-  font-size: 10.5px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-.cv-pop-beats-sound:hover { border-color: #a3e635; }
-.cv-pop-beats-sound.active {
-  background: #a3e635;
-  color: #0a0a0f;
-  border-color: #a3e635;
-  font-weight: 600;
-}
 .cv-pop-beats-slider {
-  margin: 0 14px;
-  width: calc(100% - 28px);
+  width: 100%;
   accent-color: #a3e635;
 }
-.cv-pop-beats-generate {
-  margin: 12px 14px 0;
-  width: calc(100% - 28px);
-  background: linear-gradient(90deg, #a3e635, #65a30d);
-  color: #0a0a0f;
-  border: none;
-  border-radius: 6px;
-  padding: 10px 14px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: filter 0.15s, opacity 0.15s;
-}
-.cv-pop-beats-generate:hover:not(:disabled) { filter: brightness(1.1); }
-.cv-pop-beats-generate:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
 .cv-pop-beats-output {
-  margin: 12px 14px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -7125,18 +4804,7 @@
   letter-spacing: 0.05em;
   color: var(--text-muted, #999);
 }
-.cv-pop-beats-copy {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 10px;
-  cursor: pointer;
-}
-.cv-pop-beats-copy:hover { border-color: #a3e635; color: #a3e635; }
 .cv-pop-beats-error {
-  margin: 8px 14px 12px;
   padding: 8px 10px;
   background: rgba(231, 76, 60, 0.1);
   border: 1px solid rgba(231, 76, 60, 0.4);
@@ -7148,42 +4816,7 @@
 
 /* ===== STACKED VIDEO NODE ===== */
 
-.cv-stack-video {
-  width: 340px;
-  background: var(--bg-panel);
-  border: 1.5px solid #fb7185;
-  border-radius: 10px;
-  overflow: hidden;
-}
-.cv-stack-video-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: linear-gradient(90deg, rgba(251, 113, 133, 0.25), rgba(251, 113, 133, 0.05));
-  border-bottom: 1px solid var(--border);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-.cv-stack-video-dot {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--status-color, #555);
-  box-shadow: 0 0 6px var(--status-color, #555);
-  flex-shrink: 0;
-}
-.cv-stack-video-title { color: #fb7185; flex: 1; }
-.cv-stack-video-badge {
-  font-size: 9px;
-  font-weight: 500;
-  color: var(--text-muted, #999);
-  text-transform: none;
-  letter-spacing: 0.04em;
-}
 .cv-stack-video-inputs {
-  padding: 8px 14px 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -7207,38 +4840,13 @@
 }
 .cv-stack-video-label {
   display: block;
-  padding: 8px 14px 4px;
   font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted, #999);
 }
-.cv-stack-video-buttons {
-  display: flex;
-  gap: 6px;
-  padding: 0 14px;
-}
-.cv-stack-video-btn {
-  flex: 1;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 6px 8px;
-  font-size: 10.5px;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-.cv-stack-video-btn:hover { border-color: #fb7185; }
-.cv-stack-video-btn.active {
-  background: #fb7185;
-  color: #0a0a0f;
-  border-color: #fb7185;
-  font-weight: 600;
-}
 .cv-stack-video-select {
-  margin: 0 14px;
-  width: calc(100% - 28px);
+  width: 100%;
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -7246,30 +4854,10 @@
   padding: 6px 8px;
   font-size: 11px;
   outline: none;
+  box-sizing: border-box;
 }
 .cv-stack-video-select:focus { border-color: #fb7185; }
-.cv-stack-video-generate {
-  margin: 12px 14px 0;
-  width: calc(100% - 28px);
-  background: linear-gradient(90deg, #fb7185, #e11d48);
-  color: #fff;
-  border: none;
-  border-radius: 6px;
-  padding: 10px 14px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: filter 0.15s, opacity 0.15s;
-}
-.cv-stack-video-generate:hover:not(:disabled) { filter: brightness(1.1); }
-.cv-stack-video-generate:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
 .cv-stack-video-output {
-  margin: 12px 14px;
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -7295,18 +4883,7 @@
   letter-spacing: 0.05em;
   color: var(--text-muted, #999);
 }
-.cv-stack-video-copy {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 10px;
-  cursor: pointer;
-}
-.cv-stack-video-copy:hover { border-color: #fb7185; color: #fb7185; }
 .cv-stack-video-error {
-  margin: 8px 14px 12px;
   padding: 8px 10px;
   background: rgba(231, 76, 60, 0.1);
   border: 1px solid rgba(231, 76, 60, 0.4);
@@ -7327,35 +4904,35 @@
   margin: 8px 0 0;
   pointer-events: auto;
 }
+/* HUD pill grammar (facelift §6): dark chrome panel, gold-mixed hairline, mono.
+   Retro-theme legibility overrides live in theme-win95.css / theme-system7.css. */
 .cv-recipe-select {
-  background: linear-gradient(180deg, #1a1a24 0%, #14141c 100%);
-  border: 1.5px solid rgba(201, 162, 39, 0.5);
-  color: #C9A227;
+  background: rgba(13, 13, 19, 0.9);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, #292832);
+  color: var(--gold);
   font-family: var(--mono, ui-monospace, monospace);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  padding: 6px 32px 6px 12px;
-  border-radius: 6px;
+  padding: 7px 32px 7px 12px;
+  border-radius: 8px;
   cursor: pointer;
   outline: none;
   min-width: 280px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.6);
   appearance: none;
-  background-image:
-    linear-gradient(180deg, #1a1a24 0%, #14141c 100%),
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M0 0l5 6 5-6z' fill='%23C9A227'/></svg>");
-  background-position: 0 0, right 10px center;
-  background-repeat: no-repeat, no-repeat;
-  background-size: 100% 100%, 10px 6px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M0 0l5 6 5-6z' fill='%23C9A227'/></svg>");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 10px 6px;
 }
 .cv-recipe-select:hover {
-  border-color: #C9A227;
+  border-color: var(--gold);
   color: #E8C547;
 }
 .cv-recipe-select:focus {
   border-color: #E8C547;
-  box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.25), 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 25%, transparent), 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 .cv-recipe-select option {
   background: #14141c;
@@ -7510,41 +5087,6 @@
   border-radius: 8px;
 }
 
-.cv-sf-chunk-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(90deg, rgba(160, 57, 46, 0.20), rgba(160, 57, 46, 0.04));
-  border-radius: 8px 8px 0 0;
-}
-
-.cv-sf-chunk-title {
-  flex: 1;
-  font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: #e8e8e8;
-}
-
-.cv-sf-chunk-badge {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--node-accent);
-  background: rgba(160, 57, 46, 0.15);
-  border: 1px solid rgba(160, 57, 46, 0.40);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-
-.cv-sf-chunk-body {
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 /* "wired from [X]" indicator replacing inline form when chunk wired */
 .cv-sf-wired {
   padding: 6px 10px;
@@ -7555,19 +5097,6 @@
   border-radius: 4px;
 }
 .cv-sf-wired strong { color: #e8e8e8; }
-
-/* Asset bands — add/remove buttons */
-.cv-sf-band-add,
-.cv-sf-band-remove {
-  background: rgba(160, 57, 46, 0.18);
-  color: #e8e8e8;
-  border: 1px solid rgba(160, 57, 46, 0.40);
-  border-radius: 4px;
-  padding: 4px 8px;
-  cursor: pointer;
-  font-size: 11px;
-}
-.cv-sf-band-remove { padding: 2px 6px; }
 
 /* ------------------------------------------------------------------
    Sprite Forge — Thumb Strip
@@ -7698,16 +5227,172 @@
 }
 
 /* ===== Arecibo Recap node ===== */
-.cv-arecibo { min-width: 240px; border: 1.5px solid #2ee6a6; }
-.cv-arecibo-header { display: flex; align-items: center; gap: 8px; padding: 8px 12px;
-  background: linear-gradient(90deg, rgba(46,230,166,0.22), rgba(46,230,166,0.05)); }
-.cv-arecibo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--status-color); }
-.cv-arecibo-title { font-weight: 700; font-size: 13px; flex: 1; }
-.cv-arecibo-badge { font-size: 10px; color: #2ee6a6; letter-spacing: 1px; }
-.cv-arecibo-grid-wrap { padding: 8px 12px 4px; }
+/* wave C: shell/header/badge/button chrome from chrome/nodeChrome.css;
+   .ns-body owns the body padding the grid-wrap/links rows used to carry. */
+.cv-arecibo { width: 240px; }
 .cv-arecibo-grid { width: 100%; background: #0a0a0f; border-radius: 4px; display: block; }
 .cv-arecibo-caption { font-size: 11px; color: #e8e8e8; margin-top: 6px; font-family: monospace; }
 .cv-arecibo-meta { font-size: 10px; color: #888; margin-top: 2px; }
-.cv-arecibo-links { display: flex; gap: 10px; padding: 4px 12px; font-size: 11px; }
+.cv-arecibo-links { display: flex; gap: 10px; font-size: 11px; }
 .cv-arecibo-links a { color: #2ee6a6; }
-.cv-btn-arecibo { background: linear-gradient(90deg, #1da876, #2ee6a6); color: #fff; }
+
+/* ===== WAVE-1 RESIDUAL LAYOUT (pipeline-lane nodes migrated to the .ns grammar) =====
+   Shell/header/status/button chrome now comes from chrome/nodeChrome.css.
+   These rules keep only what the shared grammar doesn't own: the snapped
+   width step per node and the body inset for .ns-actions rows (these legacy
+   bodies stay self-padded; the .ns root owns no padding).
+   Later facelift waves append their own types to both lists. */
+
+.cv-niche-gen,
+.cv-ugc-gen,
+.cv-char-scene,
+.cv-clip-splitter,
+.cv-ugc-video,
+.cv-vidprompt,
+.cv-gami,
+.cv-gami-art,
+.cv-title-card,
+.cv-frame-sandwich,
+.cv-remotion,
+.cv-chroma-motion {
+  width: 300px;
+}
+
+.cv-avatar-frame { width: 240px; }
+.cv-carousel { width: 420px; }
+
+.cv-ffmpeg-grade,
+.cv-chroma-composite,
+.cv-chroma-stylize {
+  width: 360px;
+}
+
+.cv-niche-gen .ns-actions,
+.cv-ugc-gen .ns-actions,
+.cv-avatar-frame .ns-actions,
+.cv-char-scene .ns-actions,
+.cv-clip-splitter .ns-actions,
+.cv-ugc-video .ns-actions,
+.cv-carousel .ns-actions,
+.cv-vidprompt .ns-actions,
+.cv-gami .ns-actions,
+.cv-gami-art .ns-actions,
+.cv-title-card .ns-actions,
+.cv-frame-sandwich .ns-actions,
+.cv-remotion .ns-actions,
+.cv-ffmpeg-grade .ns-actions,
+.cv-chroma-composite .ns-actions,
+.cv-chroma-stylize .ns-actions {
+  margin: 6px 12px 10px;
+}
+
+/* chroma-motion's body was stacked by its (now-deleted) bespoke root rule —
+   the flex column + bottom padding are body layout, so they stay here. Extra
+   class weight beats the .cv-node.ns padding reset regardless of import order. */
+.cv-node.ns.cv-chroma-motion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+
+.cv-chroma-motion > .ns-actions { margin: 0 12px; }
+
+/* ===== WAVE-4 RESIDUAL LAYOUT (dialect-A + PRD-family nodes on .ns) =====
+   Same doctrine as WAVE-1 above: chrome comes from chrome/nodeChrome.css; what
+   survives here is the snapped width step, the legacy flex-column body stacking
+   for the nodes whose bodies still self-pad (no .ns-body wrapper), and the
+   .ns-actions inset. Nodes that DID gain a .ns-body wrapper (prd-*, pop-beats,
+   stack-video, sprite-forge, live-preview) need width only — .ns-body pads. */
+
+.cv-broll,
+.cv-video-source,
+.cv-asset-sequence,
+.cv-motion-bake,
+.cv-prd-prompt,
+.cv-prd-chat,
+.cv-prd-design,
+.cv-sprite-forge {
+  width: 360px;
+}
+
+.cv-image2,
+.cv-qcgate,
+.cv-hyperframes,
+.cv-prd-lens,
+.cv-pop-beats,
+.cv-stack-video {
+  width: 300px;
+}
+
+.cv-cartesian,
+.cv-prd-render {
+  width: 420px;
+}
+
+/* live-preview: content-driven (iframe / log / media) — snapped min, kept max */
+.cv-live-preview {
+  min-width: 300px;
+  max-width: 480px;
+}
+
+/* These bodies were stacked by their (now-deleted) bespoke root rules and have
+   no .ns-body wrapper, so the flex column + bottom padding stay on the root.
+   Extra class weight beats the .cv-node.ns padding reset regardless of import
+   order. */
+.cv-node.ns.cv-image2,
+.cv-node.ns.cv-qcgate,
+.cv-node.ns.cv-broll,
+.cv-node.ns.cv-video-source,
+.cv-node.ns.cv-cartesian,
+.cv-node.ns.cv-asset-sequence,
+.cv-node.ns.cv-motion-bake,
+.cv-node.ns.cv-hyperframes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 12px;
+}
+
+.cv-image2 > .ns-actions,
+.cv-qcgate > .ns-actions,
+.cv-broll > .ns-actions,
+.cv-video-source > .ns-actions,
+.cv-cartesian > .ns-actions,
+.cv-asset-sequence > .ns-actions,
+.cv-motion-bake > .ns-actions,
+.cv-hyperframes > .ns-actions {
+  margin: 0 12px;
+}
+
+/* prd-render's disabled CTA reads as "wire the inputs", not as a failure */
+.cv-prd-render .ns-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* segmented mode toggles ride the ns ghost grammar; is-on = accent-tinted */
+.cv-qcgate .ns-btn.is-on,
+.cv-video-source .ns-btn.is-on,
+.cv-pop-beats .ns-btn.is-on,
+.cv-stack-video .ns-btn.is-on {
+  border-color: var(--node-accent);
+  color: #fff;
+  background: color-mix(in srgb, var(--node-accent) 16%, #121219);
+}
+
+/* ══════════ REDUCED MOTION — keep this block LAST in the file ══════════
+   Equal-specificity animation declarations win by source order, so this guard
+   must follow every animation rule above. !important is belt-and-suspenders
+   against future rules appended below it. cv-sf-spin is DELIBERATELY exempt:
+   it is a finite loading spinner, not ambient motion. */
+@media (prefers-reduced-motion: reduce) {
+  .cv-edge-flow-wire,
+  .cv-ambient-blob,
+  .cv-edge-pulse,
+  .cv-gami-pip-polling,
+  .cv-motion-bake-beat-pending,
+  .cv-cmd-cursor {
+    animation: none !important;
+  }
+}
